@@ -36,6 +36,7 @@ public:
     enum class UseSkiaPainter {
         CPUBackend,
         GPUBackendIfAvailable,
+        YDraw,
     };
     static void set_use_skia_painter(UseSkiaPainter);
 

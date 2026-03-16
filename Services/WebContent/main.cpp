@@ -143,6 +143,7 @@ ErrorOr<int> ladybird_main(Main::Arguments arguments)
     bool enable_idl_tracing = false;
     bool enable_http_memory_cache = false;
     bool force_cpu_painting = false;
+    bool use_ydraw = false;
     bool force_fontconfig = false;
     bool collect_garbage_on_every_allocation = false;
     bool is_headless = false;
@@ -166,6 +167,7 @@ ErrorOr<int> ladybird_main(Main::Arguments arguments)
     args_parser.add_option(enable_idl_tracing, "Enable IDL tracing", "enable-idl-tracing");
     args_parser.add_option(enable_http_memory_cache, "Enable HTTP cache", "enable-http-memory-cache");
     args_parser.add_option(force_cpu_painting, "Force CPU painting", "force-cpu-painting");
+    args_parser.add_option(use_ydraw, "Use YDraw rendering (outputs YDraw buffer)", "use-ydraw");
     args_parser.add_option(force_fontconfig, "Force using fontconfig for font loading", "force-fontconfig");
     args_parser.add_option(collect_garbage_on_every_allocation, "Collect garbage after every JS heap allocation", "collect-garbage-on-every-allocation");
     args_parser.add_option(disable_scrollbar_painting, "Don't paint horizontal or vertical viewport scrollbars", "disable-scrollbar-painting");
@@ -198,7 +200,11 @@ ErrorOr<int> ladybird_main(Main::Arguments arguments)
     Web::set_browser_process_executable_path(executable_path);
 
     // Always use the CPU backend for tests, as the GPU backend is not deterministic
-    WebContent::PageClient::set_use_skia_painter(force_cpu_painting ? WebContent::PageClient::UseSkiaPainter::CPUBackend : WebContent::PageClient::UseSkiaPainter::GPUBackendIfAvailable);
+    if (use_ydraw) {
+        WebContent::PageClient::set_use_skia_painter(WebContent::PageClient::UseSkiaPainter::YDraw);
+    } else {
+        WebContent::PageClient::set_use_skia_painter(force_cpu_painting ? WebContent::PageClient::UseSkiaPainter::CPUBackend : WebContent::PageClient::UseSkiaPainter::GPUBackendIfAvailable);
+    }
 
     WebContent::PageClient::set_is_headless(is_headless);
 

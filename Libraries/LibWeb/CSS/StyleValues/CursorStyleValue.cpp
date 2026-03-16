@@ -110,7 +110,10 @@ Optional<Gfx::ImageCursor> CursorStyleValue::make_image_cursor(Layout::NodeWithS
 
         switch (document.page().client().display_list_player_type()) {
         case DisplayListPlayerType::SkiaGPUIfAvailable:
-        case DisplayListPlayerType::SkiaCPU: {
+        case DisplayListPlayerType::SkiaCPU:
+        case DisplayListPlayerType::YDraw: {
+            // For YDraw mode, we still use Skia for cursor painting since
+            // cursor bitmaps are not part of the main display list output.
             auto painting_surface = Gfx::PaintingSurface::wrap_bitmap(bitmap);
             Painting::DisplayListPlayerSkia display_list_player;
             display_list_player.execute(*display_list, {}, painting_surface);

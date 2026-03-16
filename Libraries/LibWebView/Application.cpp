@@ -141,7 +141,7 @@ ErrorOr<void> Application::initialize(Main::Arguments const& arguments)
 
     args_parser.add_option(Core::ArgsParser::Option {
         .argument_mode = Core::ArgsParser::OptionArgumentMode::Optional,
-        .help_string = "Run Ladybird without a browser window. Mode may be 'screenshot' (default), 'layout-tree', 'text', or 'manual'.",
+        .help_string = "Run Ladybird without a browser window. Mode may be 'screenshot' (default), 'layout-tree', 'text', 'manual', or 'ydraw'.",
         .long_name = "headless",
         .value_name = "mode",
         .accept_value = [&](StringView value) {
@@ -156,6 +156,8 @@ ErrorOr<void> Application::initialize(Main::Arguments const& arguments)
                 headless_mode = HeadlessMode::Text;
             else if (value.equals_ignoring_ascii_case("manual"sv))
                 headless_mode = HeadlessMode::Manual;
+            else if (value.equals_ignoring_ascii_case("ydraw"sv))
+                headless_mode = HeadlessMode::YDraw;
 
             return headless_mode.has_value();
         },
@@ -308,6 +310,11 @@ ErrorOr<void> Application::initialize(Main::Arguments const& arguments)
         m_web_content_options.expose_experimental_interfaces = ExposeExperimentalInterfaces::Yes;
         m_web_content_options.expose_internals_object = ExposeInternalsObject::Yes;
         m_web_content_options.force_cpu_painting = ForceCPUPainting::Yes;
+    }
+
+    // YDraw mode uses DisplayListPlayerYDraw instead of Skia.
+    if (m_browser_options.headless_mode == HeadlessMode::YDraw) {
+        m_web_content_options.use_ydraw = UseYDraw::Yes;
     }
 
     initialize_actions();
@@ -558,6 +565,20 @@ static void load_page_and_exit_on_close(Core::EventLoop& event_loop, HeadlessWeb
     view.load(url);
 }
 
+static NonnullRefPtr<Core::Timer> load_page_for_ydraw_and_exit(Core::EventLoop& event_loop, HeadlessWebView& view, URL::URL const& url, int timeout_seconds)
+{
+    auto timer = Core::Timer::create_single_shot(
+        timeout_seconds * 1000,
+        [&event_loop]() {
+            event_loop.quit(0);
+        });
+
+    view.load(url);
+    timer->start();
+
+    return timer;
+}
+
 ErrorOr<int> Application::execute()
 {
     OwnPtr<HeadlessWebView> view;
@@ -585,6 +606,10 @@ ErrorOr<int> Application::execute()
                 break;
             case HeadlessMode::Manual:
                 load_page_and_exit_on_close(*m_event_loop, *view, m_browser_options.urls.first());
+                break;
+            case HeadlessMode::YDraw:
+                // YDraw mode: WebContent outputs OSC sequence to stdout during painting
+                screenshot_timer = load_page_for_ydraw_and_exit(*m_event_loop, *view, m_browser_options.urls.first(), 5);
                 break;
             case HeadlessMode::Test:
                 VERIFY_NOT_REACHED();

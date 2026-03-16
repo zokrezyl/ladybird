@@ -6,6 +6,8 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
+#include <AK/Base64.h>
+#include <cstdio>
 #include <LibWeb/CSS/ComputedProperties.h>
 #include <LibWeb/CSS/SystemColor.h>
 #include <LibWeb/CSS/VisualViewport.h>
@@ -51,7 +53,9 @@
 #include <LibWeb/Layout/Viewport.h>
 #include <LibWeb/Loader/GeneratedPagesLoader.h>
 #include <LibWeb/Page/Page.h>
+#include <LibGfx/Bitmap.h>
 #include <LibWeb/Painting/DisplayListPlayerSkia.h>
+#include <LibWeb/Painting/DisplayListPlayerYDraw.h>
 #include <LibWeb/Painting/NavigableContainerViewportPaintable.h>
 #include <LibWeb/Painting/Paintable.h>
 #include <LibWeb/Painting/PaintableBox.h>
@@ -2888,6 +2892,43 @@ void Navigable::record_display_list_and_scroll_state(PaintConfig paint_config)
         scroll_state_snapshot_by_display_list.set(*navigable_display_list, hosted_document->paintable()->scroll_state_snapshot());
         return TraversalDecision::Continue;
     });
+
+    // If in YDraw mode, execute display list with YDraw player and output OSC sequence
+    if (page().client().display_list_player_type() == DisplayListPlayerType::YDraw) {
+        // Create a minimal surface for the display list execution (YDraw doesn't actually use it)
+        auto dummy_bitmap = MUST(Gfx::Bitmap::create(Gfx::BitmapFormat::BGRA8888, { 1, 1 }));
+        auto dummy_surface = Gfx::PaintingSurface::wrap_bitmap(*dummy_bitmap);
+
+        Painting::DisplayListPlayerYDraw ydraw_player;
+        ydraw_player.execute(*display_list, Painting::ScrollStateSnapshotByDisplayList(scroll_state_snapshot_by_display_list), dummy_surface);
+
+        auto& buffer = ydraw_player.buffer();
+
+        // Set scene bounds from viewport
+        auto viewport = viewport_rect();
+        buffer.set_scene_bounds(0, 0, viewport.width().to_float(), viewport.height().to_float());
+
+        // Serialize buffer to binary
+        auto binary = buffer.serialize();
+
+        // Base64 encode
+        auto b64_result = encode_base64(ReadonlyBytes { binary.data(), binary.size() });
+        if (b64_result.is_error()) {
+            dbgln("YDraw: Failed to encode base64");
+            return;
+        }
+        auto b64 = b64_result.release_value();
+
+        // Write OSC sequence to stdout
+        fprintf(stdout, "\033]666666;run -c ydraw -x 0 -y 0 -w 80 -h 25 -r;bin;%s\033\\",
+                b64.to_byte_string().characters());
+        fflush(stdout);
+
+        dbgln("YDraw: output {} bytes, {} primitives, {} text spans",
+            binary.size(), buffer.primitive_count(), buffer.text_spans().size());
+
+        return; // Don't send to rendering thread in YDraw mode
+    }
 
     m_rendering_thread.update_display_list(*display_list, move(scroll_state_snapshot_by_display_list));
 }

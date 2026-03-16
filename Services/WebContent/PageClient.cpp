@@ -1001,9 +1001,10 @@ Web::DisplayListPlayerType PageClient::display_list_player_type() const
         return Web::DisplayListPlayerType::SkiaGPUIfAvailable;
     case UseSkiaPainter::CPUBackend:
         return Web::DisplayListPlayerType::SkiaCPU;
-    default:
-        VERIFY_NOT_REACHED();
+    case UseSkiaPainter::YDraw:
+        return Web::DisplayListPlayerType::YDraw;
     }
+    VERIFY_NOT_REACHED();
 }
 
 void PageClient::queue_screenshot_task(Optional<Web::UniqueNodeID> node_id)

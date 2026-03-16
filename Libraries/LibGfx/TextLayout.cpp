@@ -240,6 +240,7 @@ NonnullRefPtr<GlyphRun> shape_text(FloatPoint baseline_start, float letter_spaci
             .length_in_code_units = glyph_length_in_code_units(i),
             .glyph_width = positions[i].x_advance / text_shaping_resolution + letter_spacing,
             .glyph_id = glyph_info[i].codepoint,
+            .codepoint = string.code_point_at(glyph_info[i].cluster),
         });
 
         point += FloatPoint { positions[i].x_advance, positions[i].y_advance } / text_shaping_resolution;

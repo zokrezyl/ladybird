@@ -833,6 +833,7 @@ set(SOURCES
     Painting/DisplayList.cpp
     Painting/DisplayListCommand.cpp
     Painting/DisplayListPlayerSkia.cpp
+    Painting/DisplayListPlayerYDraw.cpp
     Painting/DisplayListRecorder.cpp
     Painting/DisplayListRecordingContext.cpp
     Painting/ExternalContentSource.cpp

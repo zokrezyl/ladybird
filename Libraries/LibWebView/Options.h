@@ -21,6 +21,7 @@ enum class HeadlessMode {
     Text,
     Manual,
     Test,
+    YDraw,
 };
 
 enum class NewWindow {
@@ -146,6 +147,11 @@ enum class ForceCPUPainting {
     Yes,
 };
 
+enum class UseYDraw {
+    No,
+    Yes,
+};
+
 enum class ForceFontconfig {
     No,
     Yes,
@@ -174,6 +180,7 @@ struct WebContentOptions {
     ExposeExperimentalInterfaces expose_experimental_interfaces { ExposeExperimentalInterfaces::No };
     ExposeInternalsObject expose_internals_object { ExposeInternalsObject::No };
     ForceCPUPainting force_cpu_painting { ForceCPUPainting::No };
+    UseYDraw use_ydraw { UseYDraw::No };
     ForceFontconfig force_fontconfig { ForceFontconfig::No };
     EnableAutoplay enable_autoplay { EnableAutoplay::No };
     CollectGarbageOnEveryAllocation collect_garbage_on_every_allocation { CollectGarbageOnEveryAllocation::No };

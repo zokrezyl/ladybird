@@ -329,6 +329,7 @@ private:
 enum class DisplayListPlayerType {
     SkiaGPUIfAvailable,
     SkiaCPU,
+    YDraw,
 };
 
 class PageClient : public JS::Cell {

@@ -58,6 +58,7 @@ set(SOURCES
     TextLayout.cpp
     Triangle.cpp
     VectorGraphic.cpp
+    YDraw/YDrawBuffer.cpp
     YUVData.cpp
 )
 
