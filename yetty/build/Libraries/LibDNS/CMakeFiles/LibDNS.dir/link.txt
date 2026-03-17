@@ -1,0 +1,2 @@
+/home/misi/.local/state/nix/profiles/dev/profile/bin/ar qc libLibDNS.a CMakeFiles/LibDNS.dir/home/misi/work/github/LadybirdBrowser/ladybird/Libraries/LibDNS/Message.cpp.o
+/home/misi/.local/state/nix/profiles/dev/profile/bin/ranlib libLibDNS.a

@@ -1,0 +1,2 @@
+/home/misi/.local/state/nix/profiles/dev/profile/bin/ar qc libLibXML.a CMakeFiles/LibXML.dir/home/misi/work/github/LadybirdBrowser/ladybird/Libraries/LibXML/DOM/Node.cpp.o CMakeFiles/LibXML.dir/home/misi/work/github/LadybirdBrowser/ladybird/Libraries/LibXML/Parser/Parser.cpp.o
+/home/misi/.local/state/nix/profiles/dev/profile/bin/ranlib libLibXML.a

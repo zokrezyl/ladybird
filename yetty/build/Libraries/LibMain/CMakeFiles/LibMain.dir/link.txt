@@ -1,0 +1,2 @@
+/home/misi/.local/state/nix/profiles/dev/profile/bin/ar qc libLibMain.a CMakeFiles/LibMain.dir/home/misi/work/github/LadybirdBrowser/ladybird/Libraries/LibMain/Main.cpp.o
+/home/misi/.local/state/nix/profiles/dev/profile/bin/ranlib libLibMain.a
