@@ -125,7 +125,9 @@ RefPtr<Gfx::PaintingSurface> SVGDecodedImageData::render_to_surface(Gfx::IntSize
 
     switch (m_page_client->display_list_player_type()) {
     case DisplayListPlayerType::SkiaGPUIfAvailable:
-    case DisplayListPlayerType::SkiaCPU: {
+    case DisplayListPlayerType::SkiaCPU:
+    case DisplayListPlayerType::YDraw: {
+        // YDraw mode still uses Skia for intermediate SVG bitmap rendering
         Painting::DisplayListPlayerSkia display_list_player;
         display_list_player.execute(*display_list, {}, surface);
         break;

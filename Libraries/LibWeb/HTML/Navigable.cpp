@@ -7,7 +7,9 @@
  */
 
 #include <AK/Base64.h>
+#include <AK/StringBuilder.h>
 #include <cstdio>
+#include <unistd.h>
 #include <LibWeb/CSS/ComputedProperties.h>
 #include <LibWeb/CSS/SystemColor.h>
 #include <LibWeb/CSS/VisualViewport.h>
@@ -2895,14 +2897,27 @@ void Navigable::record_display_list_and_scroll_state(PaintConfig paint_config)
 
     // If in YDraw mode, execute display list with YDraw player and output OSC sequence
     if (page().client().display_list_player_type() == DisplayListPlayerType::YDraw) {
+        // Track card creation across processes using a marker file
+        // (site isolation can spawn multiple WebContent processes)
+        static constexpr char const* s_ydraw_marker_file = "/tmp/ladybird-ydraw-card-created";
+
         // Create a minimal surface for the display list execution (YDraw doesn't actually use it)
         auto dummy_bitmap = MUST(Gfx::Bitmap::create(Gfx::BitmapFormat::BGRA8888, { 1, 1 }));
         auto dummy_surface = Gfx::PaintingSurface::wrap_bitmap(*dummy_bitmap);
+
+        dbgln("YDraw: display_list commands={}", display_list->commands().size());
+
+        // Skip output if display list has too few commands (empty page placeholder)
+        if (display_list->commands().size() <= 3) {
+            dbgln("YDraw: skipping empty display list");
+            return;
+        }
 
         Painting::DisplayListPlayerYDraw ydraw_player;
         ydraw_player.execute(*display_list, Painting::ScrollStateSnapshotByDisplayList(scroll_state_snapshot_by_display_list), dummy_surface);
 
         auto& buffer = ydraw_player.buffer();
+        dbgln("YDraw: after execute - primitives={}, text_spans={}", buffer.primitive_count(), buffer.text_spans().size());
 
         // Set scene bounds from viewport
         auto viewport = viewport_rect();
@@ -2919,12 +2934,32 @@ void Navigable::record_display_list_and_scroll_state(PaintConfig paint_config)
         }
         auto b64 = b64_result.release_value();
 
-        // Write OSC sequence to stdout
-        fprintf(stdout, "\033]666666;run -c ydraw -x 0 -y 0 -w 80 -h 25 -r;bin;%s\033\\",
-                b64.to_byte_string().characters());
-        fflush(stdout);
+        // Write OSC sequence to stdout: create on first paint, update on subsequent
+        // Check marker file to coordinate across multiple WebContent processes
+        bool card_exists = (access(s_ydraw_marker_file, F_OK) == 0);
 
-        dbgln("YDraw: output {} bytes, {} primitives, {} text spans",
+        // Build OSC sequence exactly like ybrowser does
+        StringBuilder osc;
+        if (!card_exists) {
+            osc.append("\033]666666;run -c ydraw -x 0 -y 0 -w 80 -h 25 -r --name ladybird-ydraw;;"sv);
+            osc.append(b64.bytes_as_string_view());
+            osc.append("\033\\"sv);
+
+            // Create marker file
+            FILE* marker = fopen(s_ydraw_marker_file, "w");
+            if (marker)
+                fclose(marker);
+        } else {
+            osc.append("\033]666666;update --name ladybird-ydraw;;"sv);
+            osc.append(b64.bytes_as_string_view());
+            osc.append("\033\\"sv);
+        }
+
+        auto osc_str = osc.to_byte_string();
+        write(STDOUT_FILENO, osc_str.characters(), osc_str.length());
+
+        dbgln("YDraw: {} {} bytes, {} primitives, {} text spans",
+            card_exists ? "UPDATE" : "CREATE",
             binary.size(), buffer.primitive_count(), buffer.text_spans().size());
 
         return; // Don't send to rendering thread in YDraw mode

@@ -58,6 +58,7 @@ else()
     return()
 endif()
 
+
 if (NOT TARGET ladybird)
     message(FATAL_ERROR "UI Framework selection must declare a ladybird target")
 endif()

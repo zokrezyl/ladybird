@@ -26,6 +26,16 @@
 #include <LibWebView/Utilities.h>
 #include <LibWebView/WebContentClient.h>
 
+#if !defined(AK_OS_WINDOWS)
+#    include <LibCore/Notifier.h>
+#    include <LibWeb/Page/InputEvent.h>
+#    include <LibWeb/UIEvents/KeyCode.h>
+#    include <LibWeb/UIEvents/MouseButton.h>
+#    include <cstdio>
+#    include <termios.h>
+#    include <unistd.h>
+#endif
+
 #if defined(AK_OS_MACOS)
 #    include <LibWebView/MachPortServer.h>
 #endif
@@ -565,19 +575,336 @@ static void load_page_and_exit_on_close(Core::EventLoop& event_loop, HeadlessWeb
     view.load(url);
 }
 
-static NonnullRefPtr<Core::Timer> load_page_for_ydraw_and_exit(Core::EventLoop& event_loop, HeadlessWebView& view, URL::URL const& url, int timeout_seconds)
+#if !defined(AK_OS_WINDOWS)
+class TerminalYDrawHandler {
+public:
+    TerminalYDrawHandler(Core::EventLoop& event_loop, HeadlessWebView& view)
+        : m_event_loop(event_loop)
+        , m_view(view)
+    {
+    }
+
+    ~TerminalYDrawHandler()
+    {
+        // Kill the YDraw card and remove marker file
+        fprintf(stdout, "\033]666666;kill --name ladybird-ydraw\033\\");
+        fflush(stdout);
+        unlink("/tmp/ladybird-ydraw-card-created");
+
+        disable_raw_mode();
+        disable_mouse();
+    }
+
+    void enable_raw_mode()
+    {
+        if (m_raw_mode)
+            return;
+        tcgetattr(STDIN_FILENO, &m_original_termios);
+        struct termios raw = m_original_termios;
+        raw.c_lflag &= ~(ECHO | ICANON | ISIG | IEXTEN);
+        raw.c_iflag &= ~(IXON | ICRNL | BRKINT | INPCK | ISTRIP);
+        raw.c_oflag &= ~(OPOST);
+        raw.c_cflag |= CS8;
+        raw.c_cc[VMIN] = 0;
+        raw.c_cc[VTIME] = 0;
+        tcsetattr(STDIN_FILENO, TCSAFLUSH, &raw);
+        m_raw_mode = true;
+    }
+
+    void disable_raw_mode()
+    {
+        if (!m_raw_mode)
+            return;
+        tcsetattr(STDIN_FILENO, TCSAFLUSH, &m_original_termios);
+        m_raw_mode = false;
+    }
+
+    void enable_mouse()
+    {
+        fprintf(stdout, "\033[?1006h");
+        fprintf(stdout, "\033[?1003h");
+        fflush(stdout);
+        m_mouse_enabled = true;
+    }
+
+    void disable_mouse()
+    {
+        if (!m_mouse_enabled)
+            return;
+        fprintf(stdout, "\033[?1003l");
+        fprintf(stdout, "\033[?1006l");
+        fflush(stdout);
+        m_mouse_enabled = false;
+    }
+
+    void setup_and_run(URL::URL const& url)
+    {
+        // Clean up any stale marker file from previous run
+        unlink("/tmp/ladybird-ydraw-card-created");
+
+        enable_raw_mode();
+        enable_mouse();
+
+        auto stdin_notifier = Core::Notifier::construct(STDIN_FILENO, Core::Notifier::Type::Read);
+        stdin_notifier->on_activation = [this] {
+            process_input();
+        };
+
+        // When page loads, trigger a repaint to get the actual content
+        m_view.on_load_finish = [this](auto const&) {
+            // Trigger repaint by resetting zoom (forces re-layout and repaint)
+            m_view.reset_zoom();
+        };
+
+        m_view.load(url);
+        m_event_loop.exec();
+    }
+
+private:
+    void process_input()
+    {
+        char buf[256];
+        ssize_t n = read(STDIN_FILENO, buf, sizeof(buf));
+        if (n <= 0)
+            return;
+
+        size_t i = 0;
+        while (i < static_cast<size_t>(n)) {
+            if (buf[i] == '\033' && i + 1 < static_cast<size_t>(n)) {
+                if (buf[i + 1] == '[') {
+                    size_t seq_start = i;
+                    i += 2;
+
+                    if (i < static_cast<size_t>(n) && buf[i] == '<') {
+                        i++;
+                        int btn = 0, x = 0, y = 0;
+                        char terminator = 0;
+
+                        while (i < static_cast<size_t>(n) && buf[i] >= '0' && buf[i] <= '9') {
+                            btn = btn * 10 + (buf[i] - '0');
+                            i++;
+                        }
+                        if (i < static_cast<size_t>(n) && buf[i] == ';')
+                            i++;
+
+                        while (i < static_cast<size_t>(n) && buf[i] >= '0' && buf[i] <= '9') {
+                            x = x * 10 + (buf[i] - '0');
+                            i++;
+                        }
+                        if (i < static_cast<size_t>(n) && buf[i] == ';')
+                            i++;
+
+                        while (i < static_cast<size_t>(n) && buf[i] >= '0' && buf[i] <= '9') {
+                            y = y * 10 + (buf[i] - '0');
+                            i++;
+                        }
+
+                        if (i < static_cast<size_t>(n) && (buf[i] == 'M' || buf[i] == 'm')) {
+                            terminator = buf[i];
+                            i++;
+                            handle_mouse_event(btn, x, y, terminator);
+                            continue;
+                        }
+                    }
+
+                    while (i < static_cast<size_t>(n) && buf[i] >= 0x20 && buf[i] < 0x40)
+                        i++;
+                    if (i < static_cast<size_t>(n)) {
+                        char final_byte = buf[i];
+                        i++;
+                        handle_csi_sequence(buf + seq_start, i - seq_start, final_byte);
+                        continue;
+                    }
+                }
+                if (i + 1 == static_cast<size_t>(n)) {
+                    m_event_loop.quit(0);
+                    return;
+                }
+            }
+            handle_key(buf[i]);
+            i++;
+        }
+    }
+
+    void handle_mouse_event(int btn, int x, int y, char terminator)
+    {
+        int button_num = btn & 0x03;
+        bool motion = (btn & 32) != 0;
+        bool shift = (btn & 4) != 0;
+        bool ctrl = (btn & 16) != 0;
+        bool is_release = (terminator == 'm');
+        bool is_wheel = (btn & 64) != 0;
+
+        Web::UIEvents::MouseButton button = Web::UIEvents::MouseButton::None;
+        Web::MouseEvent::Type type;
+
+        if (is_wheel) {
+            type = Web::MouseEvent::Type::MouseWheel;
+        } else if (motion && !is_release) {
+            type = Web::MouseEvent::Type::MouseMove;
+            if (button_num == 0)
+                button = Web::UIEvents::MouseButton::Primary;
+            else if (button_num == 1)
+                button = Web::UIEvents::MouseButton::Middle;
+            else if (button_num == 2)
+                button = Web::UIEvents::MouseButton::Secondary;
+        } else if (is_release) {
+            type = Web::MouseEvent::Type::MouseUp;
+            if (button_num == 0)
+                button = Web::UIEvents::MouseButton::Primary;
+            else if (button_num == 1)
+                button = Web::UIEvents::MouseButton::Middle;
+            else if (button_num == 2)
+                button = Web::UIEvents::MouseButton::Secondary;
+        } else {
+            type = Web::MouseEvent::Type::MouseDown;
+            if (button_num == 0)
+                button = Web::UIEvents::MouseButton::Primary;
+            else if (button_num == 1)
+                button = Web::UIEvents::MouseButton::Middle;
+            else if (button_num == 2)
+                button = Web::UIEvents::MouseButton::Secondary;
+        }
+
+        Web::UIEvents::KeyModifier modifiers = Web::UIEvents::KeyModifier::Mod_None;
+        if (shift)
+            modifiers = static_cast<Web::UIEvents::KeyModifier>(modifiers | Web::UIEvents::KeyModifier::Mod_Shift);
+        if (ctrl)
+            modifiers = static_cast<Web::UIEvents::KeyModifier>(modifiers | Web::UIEvents::KeyModifier::Mod_Ctrl);
+
+        int cell_width = 8;
+        int cell_height = 16;
+        int px = (x - 1) * cell_width;
+        int py = (y - 1) * cell_height;
+
+        Web::DevicePixelPoint position { px, py };
+
+        int wheel_delta_y = 0;
+        if (is_wheel)
+            wheel_delta_y = (button_num == 0) ? -60 : 60;
+
+        Web::MouseEvent event {
+            type,
+            position,
+            position,
+            button,
+            button,
+            modifiers,
+            0,
+            wheel_delta_y,
+            nullptr
+        };
+
+        m_view.enqueue_input_event(move(event));
+    }
+
+    void handle_csi_sequence(char const*, size_t, char final_byte)
+    {
+        Web::UIEvents::KeyCode key = Web::UIEvents::KeyCode::Key_Invalid;
+
+        switch (final_byte) {
+        case 'A':
+            key = Web::UIEvents::KeyCode::Key_Up;
+            break;
+        case 'B':
+            key = Web::UIEvents::KeyCode::Key_Down;
+            break;
+        case 'C':
+            key = Web::UIEvents::KeyCode::Key_Right;
+            break;
+        case 'D':
+            key = Web::UIEvents::KeyCode::Key_Left;
+            break;
+        case 'H':
+            key = Web::UIEvents::KeyCode::Key_Home;
+            break;
+        case 'F':
+            key = Web::UIEvents::KeyCode::Key_End;
+            break;
+        default:
+            return;
+        }
+
+        if (key != Web::UIEvents::KeyCode::Key_Invalid)
+            send_key_event(key, 0, Web::UIEvents::KeyModifier::Mod_None);
+    }
+
+    void handle_key(char c)
+    {
+        Web::UIEvents::KeyCode key = Web::UIEvents::KeyCode::Key_Invalid;
+        Web::UIEvents::KeyModifier modifiers = Web::UIEvents::KeyModifier::Mod_None;
+        u32 code_point = 0;
+
+        if (c >= 'a' && c <= 'z') {
+            key = static_cast<Web::UIEvents::KeyCode>(Web::UIEvents::KeyCode::Key_A + (c - 'a'));
+            code_point = c;
+        } else if (c >= 'A' && c <= 'Z') {
+            key = static_cast<Web::UIEvents::KeyCode>(Web::UIEvents::KeyCode::Key_A + (c - 'A'));
+            code_point = c;
+            modifiers = Web::UIEvents::KeyModifier::Mod_Shift;
+        } else if (c >= '0' && c <= '9') {
+            key = static_cast<Web::UIEvents::KeyCode>(Web::UIEvents::KeyCode::Key_0 + (c - '0'));
+            code_point = c;
+        } else if (c == '\r' || c == '\n') {
+            key = Web::UIEvents::KeyCode::Key_Return;
+            code_point = '\n';
+        } else if (c == '\t') {
+            key = Web::UIEvents::KeyCode::Key_Tab;
+            code_point = '\t';
+        } else if (c == 127 || c == '\b') {
+            key = Web::UIEvents::KeyCode::Key_Backspace;
+            code_point = '\b';
+        } else if (c == ' ') {
+            key = Web::UIEvents::KeyCode::Key_Space;
+            code_point = ' ';
+        } else if (c >= 1 && c <= 26) {
+            key = static_cast<Web::UIEvents::KeyCode>(Web::UIEvents::KeyCode::Key_A + (c - 1));
+            modifiers = Web::UIEvents::KeyModifier::Mod_Ctrl;
+            code_point = 'a' + (c - 1);
+        } else {
+            code_point = c;
+        }
+
+        if (key != Web::UIEvents::KeyCode::Key_Invalid || code_point != 0)
+            send_key_event(key, code_point, modifiers);
+    }
+
+    void send_key_event(Web::UIEvents::KeyCode key, u32 code_point, Web::UIEvents::KeyModifier modifiers)
+    {
+        Web::KeyEvent key_down {
+            Web::KeyEvent::Type::KeyDown,
+            key,
+            modifiers,
+            code_point,
+            false,
+            nullptr
+        };
+        m_view.enqueue_input_event(move(key_down));
+
+        Web::KeyEvent key_up {
+            Web::KeyEvent::Type::KeyUp,
+            key,
+            modifiers,
+            code_point,
+            false,
+            nullptr
+        };
+        m_view.enqueue_input_event(move(key_up));
+    }
+
+    Core::EventLoop& m_event_loop;
+    HeadlessWebView& m_view;
+    struct termios m_original_termios {};
+    bool m_raw_mode { false };
+    bool m_mouse_enabled { false };
+};
+
+static void run_ydraw_interactive(Core::EventLoop& event_loop, HeadlessWebView& view, URL::URL const& url)
 {
-    auto timer = Core::Timer::create_single_shot(
-        timeout_seconds * 1000,
-        [&event_loop]() {
-            event_loop.quit(0);
-        });
-
-    view.load(url);
-    timer->start();
-
-    return timer;
+    TerminalYDrawHandler handler(event_loop, view);
+    handler.setup_and_run(url);
 }
+#endif
 
 ErrorOr<int> Application::execute()
 {
@@ -608,9 +935,13 @@ ErrorOr<int> Application::execute()
                 load_page_and_exit_on_close(*m_event_loop, *view, m_browser_options.urls.first());
                 break;
             case HeadlessMode::YDraw:
-                // YDraw mode: WebContent outputs OSC sequence to stdout during painting
-                screenshot_timer = load_page_for_ydraw_and_exit(*m_event_loop, *view, m_browser_options.urls.first(), 5);
-                break;
+#if !defined(AK_OS_WINDOWS)
+                // YDraw mode: Interactive terminal browser with SGR mouse and keyboard input
+                run_ydraw_interactive(*m_event_loop, *view, m_browser_options.urls.first());
+                return 0;
+#else
+                return Error::from_string_literal("YDraw mode is not supported on Windows");
+#endif
             case HeadlessMode::Test:
                 VERIFY_NOT_REACHED();
             }
