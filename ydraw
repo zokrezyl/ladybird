@@ -1,0 +1,4 @@
+#!/bin/bash
+cd "$(dirname "$0")"
+LD_LIBRARY_PATH="$PWD/Build/release/lib:$PWD/Build/release/vcpkg_installed/x64-linux-dynamic/lib" \
+  exec ./Build/release/bin/Ladybird --headless=ydraw -- "$@"
