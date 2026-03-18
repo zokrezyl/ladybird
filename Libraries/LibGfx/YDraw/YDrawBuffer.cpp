@@ -110,6 +110,14 @@ void YDrawBuffer::add_text_span(TextSpan span)
 
 void YDrawBuffer::add_image(ImageData image)
 {
+    // Expand scene bounds to include this image
+    float img_max_x = image.x + image.w;
+    float img_max_y = image.y + image.h;
+    if (image.x < m_scene_min_x) m_scene_min_x = image.x;
+    if (image.y < m_scene_min_y) m_scene_min_y = image.y;
+    if (img_max_x > m_scene_max_x) m_scene_max_x = img_max_x;
+    if (img_max_y > m_scene_max_y) m_scene_max_y = img_max_y;
+
     m_images.append(move(image));
 }
 
@@ -127,6 +135,9 @@ void YDrawBuffer::set_scene_bounds(float min_x, float min_y, float max_x, float 
 // [fontCount:4][fonts...]
 // [spanCount:4][spans...]
 // [bgColor:4][flags:4][hasSceneBounds:1][minX:4][minY:4][maxX:4][maxY:4]
+// V2 additions:
+// [imageCount:4][images...]
+//   image: [x:4][y:4][w:4][h:4][pixelWidth:4][pixelHeight:4][layer:4][pixelDataLen:4][pixels...]
 static constexpr u32 SERIALIZE_MAGIC = 0x59445246; // "YDRF"
 static constexpr u32 SERIALIZE_VERSION = 1;
 
@@ -196,6 +207,20 @@ Vector<u8> YDrawBuffer::serialize() const
     write_f32(m_scene_min_y);
     write_f32(m_scene_max_x);
     write_f32(m_scene_max_y);
+
+    // Images (V2)
+    write_u32(static_cast<u32>(m_images.size()));
+    for (auto const& img : m_images) {
+        write_f32(img.x);
+        write_f32(img.y);
+        write_f32(img.w);
+        write_f32(img.h);
+        write_u32(img.pixel_width);
+        write_u32(img.pixel_height);
+        write_u32(img.layer);
+        write_u32(static_cast<u32>(img.pixels.size()));
+        write_bytes(img.pixels.data(), img.pixels.size());
+    }
 
     return out;
 }
