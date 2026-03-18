@@ -2938,10 +2938,10 @@ void Navigable::record_display_list_and_scroll_state(PaintConfig paint_config)
         // Check marker file to coordinate across multiple WebContent processes
         bool card_exists = (access(s_ydraw_marker_file, F_OK) == 0);
 
-        // Build OSC sequence exactly like ybrowser does
+        // Build OSC sequence - no position/size params, let yetty default to fullscreen
         StringBuilder osc;
         if (!card_exists) {
-            osc.append("\033]666666;run -c ydraw -x 0 -y 0 -w 80 -h 25 -r --name ladybird-ydraw;;"sv);
+            osc.append("\033]666666;run -c ydraw -r --name ladybird-ydraw;;"sv);
             osc.append(b64.bytes_as_string_view());
             osc.append("\033\\"sv);
 

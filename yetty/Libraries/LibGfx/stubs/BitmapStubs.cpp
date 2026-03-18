@@ -1,0 +1,341 @@
+/*
+ * Yetty Bitmap Implementation - Skia-free version
+ * Based on LibGfx/Bitmap.cpp but without Skia dependencies
+ */
+
+#include <AK/Bitmap.h>
+#include <AK/Checked.h>
+#include <LibGfx/Bitmap.h>
+#include <LibGfx/ShareableBitmap.h>
+
+#include <errno.h>
+
+namespace Gfx {
+
+struct BackingStore {
+    void* data { nullptr };
+    size_t pitch { 0 };
+    size_t size_in_bytes { 0 };
+};
+
+StringView bitmap_format_name(BitmapFormat format)
+{
+    switch (format) {
+#define ENUMERATE_BITMAP_FORMAT(format) \
+    case BitmapFormat::format:          \
+        return #format##sv;
+        ENUMERATE_BITMAP_FORMATS(ENUMERATE_BITMAP_FORMAT)
+#undef ENUMERATE_BITMAP_FORMAT
+    }
+    VERIFY_NOT_REACHED();
+}
+
+size_t Bitmap::minimum_pitch(size_t width, BitmapFormat format)
+{
+    size_t element_size;
+    switch (format) {
+    case BitmapFormat::BGRx8888:
+    case BitmapFormat::BGRA8888:
+    case BitmapFormat::RGBx8888:
+    case BitmapFormat::RGBA8888:
+        element_size = 4;
+        break;
+    default:
+        VERIFY_NOT_REACHED();
+    }
+
+    return width * element_size;
+}
+
+static bool size_would_overflow(BitmapFormat format, IntSize size)
+{
+    if (size.width() < 0 || size.height() < 0)
+        return true;
+    if (size.width() >= INT16_MAX || size.height() >= INT16_MAX)
+        return true;
+    size_t pitch = Bitmap::minimum_pitch(size.width(), format);
+    return Checked<size_t>::multiplication_would_overflow(pitch, size.height());
+}
+
+ErrorOr<NonnullRefPtr<Bitmap>> Bitmap::create(BitmapFormat format, IntSize size)
+{
+    return create(format, AlphaType::Premultiplied, size);
+}
+
+ErrorOr<NonnullRefPtr<Bitmap>> Bitmap::create(BitmapFormat format, AlphaType alpha_type, IntSize size)
+{
+    auto backing_store = TRY(Bitmap::allocate_backing_store(format, size));
+    return AK::adopt_nonnull_ref_or_enomem(new (nothrow) Bitmap(format, alpha_type, size, backing_store));
+}
+
+ErrorOr<NonnullRefPtr<Bitmap>> Bitmap::create_shareable(BitmapFormat format, AlphaType alpha_type, IntSize size)
+{
+    if (size_would_overflow(format, size))
+        return Error::from_string_literal("Gfx::Bitmap::create_shareable size overflow");
+
+    auto const pitch = minimum_pitch(size.width(), format);
+    auto const data_size = size_in_bytes(pitch, size.height());
+
+    auto buffer = TRY(Core::AnonymousBuffer::create_with_size(round_up_to_power_of_two(data_size, PAGE_SIZE)));
+    auto bitmap = TRY(Bitmap::create_with_anonymous_buffer(format, alpha_type, buffer, size));
+    return bitmap;
+}
+
+Bitmap::Bitmap(BitmapFormat format, AlphaType alpha_type, IntSize size, BackingStore const& backing_store)
+    : m_size(size)
+    , m_data(backing_store.data)
+    , m_pitch(backing_store.pitch)
+    , m_format(format)
+    , m_alpha_type(alpha_type)
+{
+    VERIFY(!m_size.is_empty());
+    VERIFY(!size_would_overflow(format, size));
+    VERIFY(m_data);
+    VERIFY(backing_store.size_in_bytes == size_in_bytes());
+    m_destruction_callback = [data = m_data, size_in_bytes = this->size_in_bytes()] {
+        kfree_sized(data, size_in_bytes);
+    };
+}
+
+ErrorOr<NonnullRefPtr<Bitmap>> Bitmap::create_wrapper(BitmapFormat format, AlphaType alpha_type, IntSize size, size_t pitch, void* data, Function<void()>&& destruction_callback)
+{
+    if (size_would_overflow(format, size))
+        return Error::from_string_literal("Gfx::Bitmap::create_wrapper size overflow");
+    return adopt_ref(*new Bitmap(format, alpha_type, size, pitch, data, move(destruction_callback)));
+}
+
+Bitmap::Bitmap(BitmapFormat format, AlphaType alpha_type, IntSize size, size_t pitch, void* data, Function<void()>&& destruction_callback)
+    : m_size(size)
+    , m_data(data)
+    , m_pitch(pitch)
+    , m_format(format)
+    , m_alpha_type(alpha_type)
+    , m_destruction_callback(move(destruction_callback))
+{
+    VERIFY(pitch >= minimum_pitch(size.width(), format));
+    VERIFY(!size_would_overflow(format, size));
+}
+
+ErrorOr<NonnullRefPtr<Bitmap>> Bitmap::create_with_anonymous_buffer(BitmapFormat format, AlphaType alpha_type, Core::AnonymousBuffer buffer, IntSize size)
+{
+    if (size_would_overflow(format, size))
+        return Error::from_string_literal("Gfx::Bitmap::create_with_anonymous_buffer size overflow");
+
+    return adopt_nonnull_ref_or_enomem(new (nothrow) Bitmap(format, alpha_type, move(buffer), size));
+}
+
+ErrorOr<NonnullRefPtr<Bitmap>> Bitmap::create_with_raw_data(BitmapFormat format, AlphaType alpha_type, ReadonlyBytes raw_data, IntSize size)
+{
+    if (size_would_overflow(format, size))
+        return Error::from_string_literal("Gfx::Bitmap::create_with_raw_data size overflow");
+
+    auto backing_store = TRY(Bitmap::allocate_backing_store(format, size, InitializeBackingStore::No));
+    raw_data.copy_to(Bytes { backing_store.data, backing_store.size_in_bytes });
+    return AK::adopt_nonnull_ref_or_enomem(new (nothrow) Bitmap(format, alpha_type, size, backing_store));
+}
+
+Bitmap::Bitmap(BitmapFormat format, AlphaType alpha_type, Core::AnonymousBuffer buffer, IntSize size)
+    : m_size(size)
+    , m_data(buffer.data<void>())
+    , m_pitch(minimum_pitch(size.width(), format))
+    , m_format(format)
+    , m_alpha_type(alpha_type)
+    , m_buffer(move(buffer))
+{
+    VERIFY(!size_would_overflow(format, size));
+}
+
+ErrorOr<NonnullRefPtr<Gfx::Bitmap>> Bitmap::clone() const
+{
+    auto new_bitmap = TRY(Bitmap::create(format(), alpha_type(), size()));
+
+    VERIFY(size_in_bytes() == new_bitmap->size_in_bytes());
+    memcpy(new_bitmap->scanline(0), scanline(0), size_in_bytes());
+
+    return new_bitmap;
+}
+
+ErrorOr<NonnullRefPtr<Gfx::Bitmap>> Bitmap::cropped(Gfx::IntRect crop, Gfx::Color outside_color) const
+{
+    if (crop == rect())
+        return clone();
+
+    auto new_bitmap = TRY(Gfx::Bitmap::create(format(), alpha_type(), { crop.width(), crop.height() }));
+
+    for (int y = 0; y < crop.height(); ++y) {
+        for (int x = 0; x < crop.width(); ++x) {
+            int global_x = x + crop.left();
+            int global_y = y + crop.top();
+            if (global_x >= width() || global_y >= height() || global_x < 0 || global_y < 0) {
+                new_bitmap->set_pixel(x, y, outside_color);
+            } else {
+                new_bitmap->set_pixel(x, y, get_pixel(global_x, global_y));
+            }
+        }
+    }
+    return new_bitmap;
+}
+
+// Simple nearest-neighbor scaling without Skia
+ErrorOr<NonnullRefPtr<Bitmap>> Bitmap::scaled(int const dest_width, int const dest_height, ScalingMode const) const
+{
+    auto scaled_bitmap = TRY(Gfx::Bitmap::create(format(), alpha_type(), { dest_width, dest_height }));
+
+    float x_ratio = static_cast<float>(width()) / dest_width;
+    float y_ratio = static_cast<float>(height()) / dest_height;
+
+    for (int y = 0; y < dest_height; ++y) {
+        for (int x = 0; x < dest_width; ++x) {
+            int src_x = static_cast<int>(x * x_ratio);
+            int src_y = static_cast<int>(y * y_ratio);
+            src_x = min(src_x, width() - 1);
+            src_y = min(src_y, height() - 1);
+            scaled_bitmap->set_pixel(x, y, get_pixel(src_x, src_y));
+        }
+    }
+
+    return scaled_bitmap;
+}
+
+ErrorOr<NonnullRefPtr<Bitmap>> Bitmap::to_bitmap_backed_by_anonymous_buffer() const
+{
+    if (m_buffer.is_valid()) {
+        return NonnullRefPtr { const_cast<Bitmap&>(*this) };
+    }
+    auto buffer = TRY(Core::AnonymousBuffer::create_with_size(round_up_to_power_of_two(size_in_bytes(), PAGE_SIZE)));
+    auto bitmap = TRY(Bitmap::create_with_anonymous_buffer(format(), alpha_type(), move(buffer), size()));
+    memcpy(bitmap->scanline(0), scanline(0), size_in_bytes());
+    return bitmap;
+}
+
+Bitmap::~Bitmap()
+{
+    if (m_destruction_callback)
+        m_destruction_callback();
+    m_data = nullptr;
+}
+
+void Bitmap::strip_alpha_channel()
+{
+    VERIFY(m_format == BitmapFormat::BGRA8888 || m_format == BitmapFormat::BGRx8888);
+    for (auto& pixel : *this)
+        pixel = 0xff000000 | (pixel & 0xffffff);
+    m_format = BitmapFormat::BGRx8888;
+}
+
+Gfx::ShareableBitmap Bitmap::to_shareable_bitmap() const
+{
+    auto bitmap_or_error = to_bitmap_backed_by_anonymous_buffer();
+    if (bitmap_or_error.is_error())
+        return {};
+    return Gfx::ShareableBitmap { bitmap_or_error.release_value_but_fixme_should_propagate_errors(), Gfx::ShareableBitmap::ConstructWithKnownGoodBitmap };
+}
+
+ErrorOr<BackingStore> Bitmap::allocate_backing_store(BitmapFormat format, IntSize size, InitializeBackingStore initialize_backing_store)
+{
+    if (size.is_empty())
+        return Error::from_string_literal("Gfx::Bitmap backing store size is empty");
+
+    if (size_would_overflow(format, size))
+        return Error::from_string_literal("Gfx::Bitmap backing store size overflow");
+
+    auto const pitch = minimum_pitch(size.width(), format);
+    auto const data_size_in_bytes = size_in_bytes(pitch, size.height());
+
+    void* data;
+    if (initialize_backing_store == InitializeBackingStore::Yes)
+        data = kcalloc(1, data_size_in_bytes);
+    else
+        data = kmalloc(data_size_in_bytes);
+    if (data == nullptr)
+        return Error::from_errno(errno);
+    return BackingStore { data, pitch, data_size_in_bytes };
+}
+
+Bitmap::DiffResult Bitmap::diff(Bitmap const& other) const
+{
+    auto own_width = width();
+    auto own_height = height();
+    VERIFY(own_width == other.width() && own_height == other.height());
+
+    DiffResult result;
+    for (auto y = 0; y < own_height; ++y) {
+        for (auto x = 0; x < own_width; ++x) {
+            auto own_pixel = get_pixel(x, y);
+            auto other_pixel = other.get_pixel(x, y);
+            if (own_pixel == other_pixel)
+                continue;
+
+            ++result.pixel_error_count;
+
+            u8 red_error = abs(static_cast<int>(own_pixel.red()) - other_pixel.red());
+            u8 green_error = abs(static_cast<int>(own_pixel.green()) - other_pixel.green());
+            u8 blue_error = abs(static_cast<int>(own_pixel.blue()) - other_pixel.blue());
+            u8 alpha_error = abs(static_cast<int>(own_pixel.alpha()) - other_pixel.alpha());
+
+            result.total_red_error += red_error;
+            result.total_green_error += green_error;
+            result.total_blue_error += blue_error;
+            result.total_alpha_error += alpha_error;
+
+            result.maximum_red_error = max(result.maximum_red_error, red_error);
+            result.maximum_green_error = max(result.maximum_green_error, green_error);
+            result.maximum_blue_error = max(result.maximum_blue_error, blue_error);
+            result.maximum_alpha_error = max(result.maximum_alpha_error, alpha_error);
+        }
+    }
+
+    result.identical = result.pixel_error_count == 0;
+    result.total_error = result.total_red_error + result.total_green_error + result.total_blue_error + result.total_alpha_error;
+
+    u8 maximum_red_green_error = max(result.maximum_red_error, result.maximum_green_error);
+    u8 maximum_blue_alpha_error = max(result.maximum_blue_error, result.maximum_alpha_error);
+    result.maximum_error = max(maximum_red_green_error, maximum_blue_alpha_error);
+
+    return result;
+}
+
+// Simple software implementation without Skia/Accelerate
+void Bitmap::set_alpha_type_destructive(AlphaType alpha_type)
+{
+    if (alpha_type == m_alpha_type)
+        return;
+
+    if (m_format == BitmapFormat::BGRx8888 || m_format == BitmapFormat::RGBx8888) {
+        m_alpha_type = alpha_type;
+        return;
+    }
+
+    // Software premultiply/unpremultiply
+    for (int y = 0; y < height(); ++y) {
+        for (int x = 0; x < width(); ++x) {
+            auto color = get_pixel(x, y);
+            u8 alpha = color.alpha();
+            if (alpha == 0 || alpha == 255) {
+                // No change needed for fully transparent or fully opaque
+                continue;
+            }
+
+            Color new_color;
+            if (m_alpha_type == AlphaType::Unpremultiplied) {
+                // Premultiply: multiply RGB by alpha
+                new_color = Color(
+                    (color.red() * alpha) / 255,
+                    (color.green() * alpha) / 255,
+                    (color.blue() * alpha) / 255,
+                    alpha);
+            } else {
+                // Unpremultiply: divide RGB by alpha
+                new_color = Color(
+                    (color.red() * 255) / alpha,
+                    (color.green() * 255) / alpha,
+                    (color.blue() * 255) / alpha,
+                    alpha);
+            }
+            set_pixel(x, y, new_color);
+        }
+    }
+    m_alpha_type = alpha_type;
+}
+
+}

@@ -1,4 +1,73 @@
 #!/bin/bash
 cd "$(dirname "$0")"
+
+# Default: query terminal for pixel size
+WIDTH=""
+HEIGHT=""
+URLS=()
+
+# Parse arguments
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -w|--width)
+            WIDTH="$2"
+            shift 2
+            ;;
+        -h|--height)
+            HEIGHT="$2"
+            shift 2
+            ;;
+        --help)
+            echo "Usage: ydraw [-w width] [-h height] [url...]"
+            echo ""
+            echo "Options:"
+            echo "  -w, --width   Viewport width in pixels"
+            echo "  -h, --height  Viewport height in pixels"
+            echo ""
+            echo "Without -w/-h, queries terminal for pixel size (CSI 14 t)."
+            exit 0
+            ;;
+        *)
+            URLS+=("$1")
+            shift
+            ;;
+    esac
+done
+
+# Query terminal pixel size using CSI 14 t if not specified
+if [[ -z "$WIDTH" || -z "$HEIGHT" ]]; then
+    # Save terminal settings
+    old_settings=$(stty -g)
+    # Set raw mode to read response
+    stty raw -echo min 0 time 5
+
+    # Send CSI 14 t query (request window size in pixels)
+    printf '\033[14t'
+
+    # Read response: ESC [ 4 ; height ; width t
+    response=""
+    while IFS= read -r -n1 -t 1 char; do
+        response+="$char"
+        [[ "$char" == "t" ]] && break
+    done
+
+    # Restore terminal settings
+    stty "$old_settings"
+
+    # Parse response: \033[4;HEIGHT;WIDTHt
+    if [[ "$response" =~ \[4\;([0-9]+)\;([0-9]+)t ]]; then
+        HEIGHT="${BASH_REMATCH[1]}"
+        WIDTH="${BASH_REMATCH[2]}"
+    else
+        # Fallback to cols/lines estimation
+        COLS=$(tput cols 2>/dev/null || echo 80)
+        LINES=$(tput lines 2>/dev/null || echo 24)
+        WIDTH=$((COLS * 8))
+        HEIGHT=$((LINES * 16))
+    fi
+fi
+
+SIZE_ARGS="--window-width $WIDTH --window-height $HEIGHT"
+
 LD_LIBRARY_PATH="$PWD/Build/release/lib:$PWD/Build/release/vcpkg_installed/x64-linux-dynamic/lib" \
-  exec ./Build/release/bin/Ladybird --headless=ydraw -- "$@"
+  exec ./Build/release/bin/Ladybird --headless=ydraw $SIZE_ARGS -- "${URLS[@]}"
