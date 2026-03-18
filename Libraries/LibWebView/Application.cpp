@@ -32,6 +32,10 @@
 #    include <LibWeb/UIEvents/KeyCode.h>
 #    include <LibWeb/UIEvents/MouseButton.h>
 #    include <cstdio>
+#    include <cstdlib>
+#    include <cstring>
+#    include <string>
+#    include <string_view>
 #    include <termios.h>
 #    include <unistd.h>
 #endif
@@ -586,13 +590,13 @@ public:
 
     ~TerminalYDrawHandler()
     {
-        // Kill the YDraw card and remove marker file
+        // Disable card events and kill the card
+        fprintf(stdout, "\033[?1500l"); // Disable card click events
         fprintf(stdout, "\033]666666;kill --name ladybird-ydraw\033\\");
         fflush(stdout);
         unlink("/tmp/ladybird-ydraw-card-created");
 
         disable_raw_mode();
-        disable_mouse();
     }
 
     void enable_raw_mode()
@@ -619,31 +623,16 @@ public:
         m_raw_mode = false;
     }
 
-    void enable_mouse()
-    {
-        fprintf(stdout, "\033[?1006h");
-        fprintf(stdout, "\033[?1003h");
-        fflush(stdout);
-        m_mouse_enabled = true;
-    }
-
-    void disable_mouse()
-    {
-        if (!m_mouse_enabled)
-            return;
-        fprintf(stdout, "\033[?1003l");
-        fprintf(stdout, "\033[?1006l");
-        fflush(stdout);
-        m_mouse_enabled = false;
-    }
-
     void setup_and_run(URL::URL const& url)
     {
         // Clean up any stale marker file from previous run
         unlink("/tmp/ladybird-ydraw-card-created");
 
         enable_raw_mode();
-        enable_mouse();
+
+        // Enable card click events (DEC 1500) - yetty will send OSC 777777/777780
+        fprintf(stdout, "\033[?1500h");
+        fflush(stdout);
 
         auto stdin_notifier = Core::Notifier::construct(STDIN_FILENO, Core::Notifier::Type::Read);
         stdin_notifier->on_activation = [this] {
@@ -663,7 +652,7 @@ public:
 private:
     void process_input()
     {
-        char buf[256];
+        char buf[1024];
         ssize_t n = read(STDIN_FILENO, buf, sizeof(buf));
         if (n <= 0)
             return;
@@ -671,41 +660,30 @@ private:
         size_t i = 0;
         while (i < static_cast<size_t>(n)) {
             if (buf[i] == '\033' && i + 1 < static_cast<size_t>(n)) {
+                // OSC sequence: ESC ]
+                if (buf[i + 1] == ']') {
+                    i += 2;
+                    // Parse OSC: find ST (ESC \) or BEL
+                    size_t osc_start = i;
+                    while (i < static_cast<size_t>(n)) {
+                        if (buf[i] == '\007') { // BEL terminator
+                            handle_osc(buf + osc_start, i - osc_start);
+                            i++;
+                            break;
+                        }
+                        if (buf[i] == '\033' && i + 1 < static_cast<size_t>(n) && buf[i + 1] == '\\') {
+                            handle_osc(buf + osc_start, i - osc_start);
+                            i += 2;
+                            break;
+                        }
+                        i++;
+                    }
+                    continue;
+                }
+                // CSI sequence: ESC [
                 if (buf[i + 1] == '[') {
                     size_t seq_start = i;
                     i += 2;
-
-                    if (i < static_cast<size_t>(n) && buf[i] == '<') {
-                        i++;
-                        int btn = 0, x = 0, y = 0;
-                        char terminator = 0;
-
-                        while (i < static_cast<size_t>(n) && buf[i] >= '0' && buf[i] <= '9') {
-                            btn = btn * 10 + (buf[i] - '0');
-                            i++;
-                        }
-                        if (i < static_cast<size_t>(n) && buf[i] == ';')
-                            i++;
-
-                        while (i < static_cast<size_t>(n) && buf[i] >= '0' && buf[i] <= '9') {
-                            x = x * 10 + (buf[i] - '0');
-                            i++;
-                        }
-                        if (i < static_cast<size_t>(n) && buf[i] == ';')
-                            i++;
-
-                        while (i < static_cast<size_t>(n) && buf[i] >= '0' && buf[i] <= '9') {
-                            y = y * 10 + (buf[i] - '0');
-                            i++;
-                        }
-
-                        if (i < static_cast<size_t>(n) && (buf[i] == 'M' || buf[i] == 'm')) {
-                            terminator = buf[i];
-                            i++;
-                            handle_mouse_event(btn, x, y, terminator);
-                            continue;
-                        }
-                    }
 
                     while (i < static_cast<size_t>(n) && buf[i] >= 0x20 && buf[i] < 0x40)
                         i++;
@@ -726,76 +704,113 @@ private:
         }
     }
 
-    void handle_mouse_event(int btn, int x, int y, char terminator)
+    // Handle OSC sequences from yetty
+    // OSC 777777 ; card-name ; button ; press ; pixel-x ; pixel-y - card mouse event
+    // OSC 777780 ; card-name ; pixel-width ; pixel-height - card size notification
+    void handle_osc(char const* data, size_t len)
     {
-        int button_num = btn & 0x03;
-        bool motion = (btn & 32) != 0;
-        bool shift = (btn & 4) != 0;
-        bool ctrl = (btn & 16) != 0;
-        bool is_release = (terminator == 'm');
-        bool is_wheel = (btn & 64) != 0;
+        std::string_view osc(data, len);
 
-        Web::UIEvents::MouseButton button = Web::UIEvents::MouseButton::None;
-        Web::MouseEvent::Type type;
+        // Parse OSC code
+        size_t semicolon = osc.find(';');
+        if (semicolon == std::string_view::npos)
+            return;
 
-        if (is_wheel) {
-            type = Web::MouseEvent::Type::MouseWheel;
-        } else if (motion && !is_release) {
-            type = Web::MouseEvent::Type::MouseMove;
-            if (button_num == 0)
-                button = Web::UIEvents::MouseButton::Primary;
-            else if (button_num == 1)
-                button = Web::UIEvents::MouseButton::Middle;
-            else if (button_num == 2)
-                button = Web::UIEvents::MouseButton::Secondary;
-        } else if (is_release) {
-            type = Web::MouseEvent::Type::MouseUp;
-            if (button_num == 0)
-                button = Web::UIEvents::MouseButton::Primary;
-            else if (button_num == 1)
-                button = Web::UIEvents::MouseButton::Middle;
-            else if (button_num == 2)
-                button = Web::UIEvents::MouseButton::Secondary;
-        } else {
-            type = Web::MouseEvent::Type::MouseDown;
-            if (button_num == 0)
-                button = Web::UIEvents::MouseButton::Primary;
-            else if (button_num == 1)
-                button = Web::UIEvents::MouseButton::Middle;
-            else if (button_num == 2)
-                button = Web::UIEvents::MouseButton::Secondary;
+        int osc_code = 0;
+        for (size_t i = 0; i < semicolon; i++) {
+            if (osc[i] >= '0' && osc[i] <= '9')
+                osc_code = osc_code * 10 + (osc[i] - '0');
+            else
+                return;
         }
 
-        Web::UIEvents::KeyModifier modifiers = Web::UIEvents::KeyModifier::Mod_None;
-        if (shift)
-            modifiers = static_cast<Web::UIEvents::KeyModifier>(modifiers | Web::UIEvents::KeyModifier::Mod_Shift);
-        if (ctrl)
-            modifiers = static_cast<Web::UIEvents::KeyModifier>(modifiers | Web::UIEvents::KeyModifier::Mod_Ctrl);
+        std::string_view params = osc.substr(semicolon + 1);
 
-        int cell_width = 8;
-        int cell_height = 16;
-        int px = (x - 1) * cell_width;
-        int py = (y - 1) * cell_height;
+        if (osc_code == 777780) {
+            // Card size: card-name;pixel-width;pixel-height
+            // We just note that the card exists; size is already correct
+            return;
+        }
 
-        Web::DevicePixelPoint position { px, py };
+        if (osc_code == 777777) {
+            // Card mouse: card-name;button;press;pixel-x;pixel-y
+            // Parse: skip card name, get button, press, x, y
+            size_t pos = 0;
 
-        int wheel_delta_y = 0;
-        if (is_wheel)
-            wheel_delta_y = (button_num == 0) ? -60 : 60;
+            // Skip card name
+            size_t sep = params.find(';', pos);
+            if (sep == std::string_view::npos) return;
+            pos = sep + 1;
 
-        Web::MouseEvent event {
-            type,
-            position,
-            position,
-            button,
-            button,
-            modifiers,
-            0,
-            wheel_delta_y,
-            nullptr
-        };
+            // Parse button
+            sep = params.find(';', pos);
+            if (sep == std::string_view::npos) return;
+            int button_mask = 0;
+            for (size_t i = pos; i < sep; i++) {
+                if (params[i] >= '0' && params[i] <= '9')
+                    button_mask = button_mask * 10 + (params[i] - '0');
+            }
+            pos = sep + 1;
 
-        m_view.enqueue_input_event(move(event));
+            // Parse press (1=down, 0=up)
+            sep = params.find(';', pos);
+            if (sep == std::string_view::npos) return;
+            int press = 0;
+            for (size_t i = pos; i < sep; i++) {
+                if (params[i] >= '0' && params[i] <= '9')
+                    press = press * 10 + (params[i] - '0');
+            }
+            pos = sep + 1;
+
+            // Parse x (float)
+            sep = params.find(';', pos);
+            if (sep == std::string_view::npos) return;
+            float x = strtof(std::string(params.substr(pos, sep - pos)).c_str(), nullptr);
+            pos = sep + 1;
+
+            // Parse y (float, rest of string)
+            float y = strtof(std::string(params.substr(pos)).c_str(), nullptr);
+
+            // Determine button and event type
+            Web::UIEvents::MouseButton button = Web::UIEvents::MouseButton::None;
+            Web::MouseEvent::Type type;
+
+            bool is_scroll = (button_mask & 0x18) != 0; // bits 3,4 = scroll
+
+            if (is_scroll) {
+                type = Web::MouseEvent::Type::MouseWheel;
+            } else if (press) {
+                type = Web::MouseEvent::Type::MouseDown;
+                if (button_mask & 1) button = Web::UIEvents::MouseButton::Primary;
+                else if (button_mask & 2) button = Web::UIEvents::MouseButton::Middle;
+                else if (button_mask & 4) button = Web::UIEvents::MouseButton::Secondary;
+            } else {
+                type = Web::MouseEvent::Type::MouseUp;
+                if (button_mask & 1) button = Web::UIEvents::MouseButton::Primary;
+                else if (button_mask & 2) button = Web::UIEvents::MouseButton::Middle;
+                else if (button_mask & 4) button = Web::UIEvents::MouseButton::Secondary;
+            }
+
+            Web::DevicePixelPoint position { static_cast<int>(x), static_cast<int>(y) };
+
+            int wheel_delta_y = 0;
+            if (is_scroll)
+                wheel_delta_y = (button_mask & 8) ? -60 : 60; // bit3=up, bit4=down
+
+            Web::MouseEvent event {
+                type,
+                position,
+                position,
+                button,
+                button,
+                Web::UIEvents::KeyModifier::Mod_None,
+                0,
+                wheel_delta_y,
+                nullptr
+            };
+
+            m_view.enqueue_input_event(move(event));
+        }
     }
 
     void handle_csi_sequence(char const*, size_t, char final_byte)
@@ -896,7 +911,6 @@ private:
     HeadlessWebView& m_view;
     struct termios m_original_termios {};
     bool m_raw_mode { false };
-    bool m_mouse_enabled { false };
 };
 
 static void run_ydraw_interactive(Core::EventLoop& event_loop, HeadlessWebView& view, URL::URL const& url)
@@ -936,7 +950,7 @@ ErrorOr<int> Application::execute()
                 break;
             case HeadlessMode::YDraw:
 #if !defined(AK_OS_WINDOWS)
-                // YDraw mode: Interactive terminal browser with SGR mouse and keyboard input
+                // YDraw mode: Interactive terminal browser with card mouse events from yetty
                 run_ydraw_interactive(*m_event_loop, *view, m_browser_options.urls.first());
                 return 0;
 #else
