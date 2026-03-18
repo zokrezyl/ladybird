@@ -4,6 +4,9 @@ set(LIBJS_DIR "${LADYBIRD_SOURCE_DIR}/Libraries/LibJS")
 
 file(GLOB_RECURSE SOURCES "${LIBJS_DIR}/*.cpp")
 
+# Exclude ASM interpreter generator - needs special handling
+list(FILTER SOURCES EXCLUDE REGEX ".*gen_asm_offsets.*")
+
 add_library(LibJS STATIC ${SOURCES})
 add_library(Lagom::js ALIAS LibJS)
 

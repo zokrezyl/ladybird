@@ -7,6 +7,8 @@ file(GLOB SOURCES "${LIBCORE_DIR}/*.cpp")
 # Exclude platform-specific files we don't need
 list(FILTER SOURCES EXCLUDE REGEX ".*MachPort.*")
 list(FILTER SOURCES EXCLUDE REGEX ".*Darwin.*")
+list(FILTER SOURCES EXCLUDE REGEX ".*Windows.*")
+list(FILTER SOURCES EXCLUDE REGEX ".*IOSurface.*")
 
 # Add platform-specific
 if(UNIX AND NOT APPLE)

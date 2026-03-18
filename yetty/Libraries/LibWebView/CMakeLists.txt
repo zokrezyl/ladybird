@@ -4,6 +4,10 @@ set(LIBWEBVIEW_DIR "${LADYBIRD_SOURCE_DIR}/Libraries/LibWebView")
 
 file(GLOB SOURCES "${LIBWEBVIEW_DIR}/*.cpp")
 
+# Exclude platform-specific files
+list(FILTER SOURCES EXCLUDE REGEX ".*Mach.*")
+list(FILTER SOURCES EXCLUDE REGEX ".*Darwin.*")
+
 add_library(LibWebView STATIC ${SOURCES})
 add_library(Lagom::webview ALIAS LibWebView)
 

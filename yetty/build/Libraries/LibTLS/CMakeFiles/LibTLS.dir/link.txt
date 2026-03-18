@@ -1,2 +1,0 @@
-/home/misi/.local/state/nix/profiles/dev/profile/bin/ar qc libLibTLS.a CMakeFiles/LibTLS.dir/home/misi/work/github/LadybirdBrowser/ladybird/Libraries/LibTLS/TLSv12.cpp.o
-/home/misi/.local/state/nix/profiles/dev/profile/bin/ranlib libLibTLS.a

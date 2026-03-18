@@ -1,2 +1,0 @@
-/home/misi/.local/state/nix/profiles/dev/profile/bin/ar qc libLibDiff.a CMakeFiles/LibDiff.dir/home/misi/work/github/LadybirdBrowser/ladybird/Libraries/LibDiff/Format.cpp.o CMakeFiles/LibDiff.dir/home/misi/work/github/LadybirdBrowser/ladybird/Libraries/LibDiff/Generator.cpp.o
-/home/misi/.local/state/nix/profiles/dev/profile/bin/ranlib libLibDiff.a

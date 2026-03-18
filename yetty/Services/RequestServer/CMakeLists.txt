@@ -14,6 +14,8 @@ target_include_directories(RequestServer PRIVATE
     ${CMAKE_BINARY_DIR}/Services
 )
 
+find_package(CURL REQUIRED)
+
 target_link_libraries(RequestServer PRIVATE
     LibCore
     LibCrypto
@@ -28,6 +30,7 @@ target_link_libraries(RequestServer PRIVATE
     LibWebSocket
     OpenSSL::SSL
     OpenSSL::Crypto
+    CURL::libcurl
 )
 
 # Install to libexec

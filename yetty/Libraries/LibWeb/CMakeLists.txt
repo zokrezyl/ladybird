@@ -7,7 +7,16 @@ file(GLOB_RECURSE ALL_SOURCES "${LIBWEB_DIR}/*.cpp")
 
 # Exclude Skia-specific files
 list(FILTER ALL_SOURCES EXCLUDE REGEX ".*DisplayListPlayerSkia.*")
-# Keep DisplayListPlayerYDraw
+# Exclude YDraw player for now - it needs Skia headers removed
+list(FILTER ALL_SOURCES EXCLUDE REGEX ".*DisplayListPlayerYDraw.*")
+# Exclude SVG (not needed for terminal rendering)
+list(FILTER ALL_SOURCES EXCLUDE REGEX ".*/SVG/.*")
+# Exclude video/audio (not needed)
+list(FILTER ALL_SOURCES EXCLUDE REGEX ".*Video.*")
+list(FILTER ALL_SOURCES EXCLUDE REGEX ".*Audio.*")
+list(FILTER ALL_SOURCES EXCLUDE REGEX ".*Media.*")
+# Exclude WebGL (needs Skia)
+list(FILTER ALL_SOURCES EXCLUDE REGEX ".*/WebGL/.*")
 
 set(SOURCES ${ALL_SOURCES})
 

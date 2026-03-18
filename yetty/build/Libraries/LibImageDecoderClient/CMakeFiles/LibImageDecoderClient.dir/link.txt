@@ -1,2 +1,0 @@
-/home/misi/.local/state/nix/profiles/dev/profile/bin/ar qc libLibImageDecoderClient.a CMakeFiles/LibImageDecoderClient.dir/home/misi/work/github/LadybirdBrowser/ladybird/Libraries/LibImageDecoderClient/Client.cpp.o
-/home/misi/.local/state/nix/profiles/dev/profile/bin/ranlib libLibImageDecoderClient.a

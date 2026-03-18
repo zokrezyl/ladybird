@@ -1,2 +1,0 @@
-/home/misi/.local/state/nix/profiles/dev/profile/bin/ar qc libLibDatabase.a CMakeFiles/LibDatabase.dir/home/misi/work/github/LadybirdBrowser/ladybird/Libraries/LibDatabase/Database.cpp.o
-/home/misi/.local/state/nix/profiles/dev/profile/bin/ranlib libLibDatabase.a

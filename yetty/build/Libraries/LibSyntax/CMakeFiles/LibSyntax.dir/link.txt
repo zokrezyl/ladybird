@@ -1,2 +1,0 @@
-/home/misi/.local/state/nix/profiles/dev/profile/bin/ar qc libLibSyntax.a CMakeFiles/LibSyntax.dir/home/misi/work/github/LadybirdBrowser/ladybird/Libraries/LibSyntax/Document.cpp.o CMakeFiles/LibSyntax.dir/home/misi/work/github/LadybirdBrowser/ladybird/Libraries/LibSyntax/Highlighter.cpp.o CMakeFiles/LibSyntax.dir/home/misi/work/github/LadybirdBrowser/ladybird/Libraries/LibSyntax/Language.cpp.o
-/home/misi/.local/state/nix/profiles/dev/profile/bin/ranlib libLibSyntax.a

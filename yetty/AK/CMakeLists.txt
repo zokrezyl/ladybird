@@ -23,3 +23,7 @@ target_include_directories(AK PUBLIC
 # simdutf for fast UTF processing
 find_package(simdutf REQUIRED)
 target_link_libraries(AK PRIVATE simdutf::simdutf)
+
+# fmt for dragonbox float conversion
+find_package(fmt REQUIRED)
+target_link_libraries(AK PRIVATE fmt::fmt)

@@ -24,9 +24,6 @@ CMAKE_AR:FILEPATH=/home/misi/.local/state/nix/profiles/dev/profile/bin/ar
 // MinSizeRel ...
 CMAKE_BUILD_TYPE:STRING=
 
-//Enable/Disable color output during build.
-CMAKE_COLOR_MAKEFILE:BOOL=ON
-
 //CXX compiler
 CMAKE_CXX_COMPILER:FILEPATH=/home/misi/.local/state/nix/profiles/dev/profile/bin/c++
 
@@ -97,6 +94,9 @@ CMAKE_EXE_LINKER_FLAGS_RELEASE:STRING=
 //Flags used by the linker during RELWITHDEBINFO builds.
 CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO:STRING=
 
+//Enable/Disable output of build database during the build.
+CMAKE_EXPORT_BUILD_DATABASE:BOOL=
+
 //Enable/Disable output of compile commands during generation.
 CMAKE_EXPORT_COMPILE_COMMANDS:BOOL=
 
@@ -109,8 +109,8 @@ CMAKE_INSTALL_PREFIX:PATH=/usr/local
 //Path to a program.
 CMAKE_LINKER:FILEPATH=/home/misi/.local/state/nix/profiles/dev/profile/bin/ld
 
-//Path to a program.
-CMAKE_MAKE_PROGRAM:FILEPATH=/usr/bin/gmake
+//Program used to build from build.ninja files.
+CMAKE_MAKE_PROGRAM:FILEPATH=/home/misi/.local/state/nix/profiles/dev/profile/bin/ninja
 
 //Flags used by the linker during the creation of modules during
 // all build types.
@@ -245,6 +245,12 @@ HARFBUZZ_SUBSET_LIBRARY_DEBUG:FILEPATH=HARFBUZZ_SUBSET_LIBRARY_DEBUG-NOTFOUND
 //Path to a library.
 HARFBUZZ_SUBSET_LIBRARY_RELEASE:FILEPATH=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/libharfbuzz-subset.so
 
+//ICU data library (debug)
+ICU_DATA_LIBRARY_DEBUG:FILEPATH=ICU_DATA_LIBRARY_DEBUG-NOTFOUND
+
+//ICU data library (release)
+ICU_DATA_LIBRARY_RELEASE:FILEPATH=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/libicudata.so
+
 //ICU derb executable
 ICU_DERB_EXECUTABLE:FILEPATH=/usr/bin/derb
 
@@ -274,6 +280,12 @@ ICU_GENRB_EXECUTABLE:FILEPATH=/usr/bin/genrb
 
 //ICU gensprep executable
 ICU_GENSPREP_EXECUTABLE:FILEPATH=/usr/sbin/gensprep
+
+//ICU i18n library (debug)
+ICU_I18N_LIBRARY_DEBUG:FILEPATH=ICU_I18N_LIBRARY_DEBUG-NOTFOUND
+
+//ICU i18n library (release)
+ICU_I18N_LIBRARY_RELEASE:FILEPATH=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/libicui18n.so
 
 //ICU icu-config executable
 ICU_ICU-CONFIG_EXECUTABLE:FILEPATH=ICU_ICU-CONFIG_EXECUTABLE-NOTFOUND
@@ -320,6 +332,9 @@ JPEG_LIBRARY_RELEASE:FILEPATH=/home/misi/work/github/LadybirdBrowser/ladybird/Bu
 //Ladybird source directory
 LADYBIRD_SOURCE_DIR:PATH=/home/misi/work/github/LadybirdBrowser/ladybird
 
+//The directory containing a CMake configuration file for LIBAVIF.
+LIBAVIF_DIR:PATH=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/share/libavif
+
 //Path to a library.
 OPENSSL_CRYPTO_LIBRARY:FILEPATH=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/libcrypto.so
 
@@ -344,8 +359,20 @@ PNG_LIBRARY_RELEASE:FILEPATH=/home/misi/work/github/LadybirdBrowser/ladybird/Bui
 //Path to a file.
 PNG_PNG_INCLUDE_DIR:PATH=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/include
 
+//Path to a file.
+SQLite3_INCLUDE_DIR:PATH=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/include
+
+//Path to a library.
+SQLite3_LIBRARY:FILEPATH=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/libsqlite3.so
+
+//Path to a library.
+TOMMATH_LIBRARY:FILEPATH=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/libtommath.so
+
 //The directory containing a CMake configuration file for WebP.
 WebP_DIR:PATH=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/share/WebP
+
+//Build browser services (requires SDL, simdjson, etc.)
+YETTY_BUILD_SERVICES:BOOL=OFF
 
 //Path to a file.
 ZLIB_INCLUDE_DIR:PATH=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/include
@@ -386,11 +413,20 @@ _vcpkg_webpmux_LIBRARY_DEBUG:FILEPATH=_vcpkg_webpmux_LIBRARY_DEBUG-NOTFOUND
 //Path to a library.
 _vcpkg_webpmux_LIBRARY_RELEASE:FILEPATH=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/libwebpmux.so
 
+//The directory containing a CMake configuration file for fmt.
+fmt_DIR:PATH=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/share/fmt
+
 //The directory containing a CMake configuration file for freetype.
 freetype_DIR:PATH=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/share/freetype
 
 //The directory containing a CMake configuration file for harfbuzz.
 harfbuzz_DIR:PATH=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/share/harfbuzz
+
+//Path to a library.
+pkgcfg_lib_Jxl_jxl:FILEPATH=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/libjxl.so
+
+//Path to a library.
+pkgcfg_lib_PC_SQLite3_sqlite3:FILEPATH=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/libsqlite3.so
 
 //Path to a library.
 pkgcfg_lib_WOFF2_brotlidec:FILEPATH=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/libbrotlidec.so
@@ -436,8 +472,6 @@ CMAKE_CACHE_MAJOR_VERSION:INTERNAL=4
 CMAKE_CACHE_MINOR_VERSION:INTERNAL=1
 //Patch version of cmake used to create the current loaded cache
 CMAKE_CACHE_PATCH_VERSION:INTERNAL=2
-//ADVANCED property for variable: CMAKE_COLOR_MAKEFILE
-CMAKE_COLOR_MAKEFILE-ADVANCED:INTERNAL=1
 //Path to CMake executable.
 CMAKE_COMMAND:INTERNAL=/home/misi/.local/state/nix/profiles/dev/profile/bin/cmake
 //Path to cpack program executable.
@@ -490,12 +524,14 @@ CMAKE_EXE_LINKER_FLAGS_MINSIZEREL-ADVANCED:INTERNAL=1
 CMAKE_EXE_LINKER_FLAGS_RELEASE-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO
 CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO-ADVANCED:INTERNAL=1
+//ADVANCED property for variable: CMAKE_EXPORT_BUILD_DATABASE
+CMAKE_EXPORT_BUILD_DATABASE-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: CMAKE_EXPORT_COMPILE_COMMANDS
 CMAKE_EXPORT_COMPILE_COMMANDS-ADVANCED:INTERNAL=1
 //Name of external makefile project generator.
 CMAKE_EXTRA_GENERATOR:INTERNAL=
 //Name of generator.
-CMAKE_GENERATOR:INTERNAL=Unix Makefiles
+CMAKE_GENERATOR:INTERNAL=Ninja
 //Generator instance identifier.
 CMAKE_GENERATOR_INSTANCE:INTERNAL=
 //Name of generator platform.
@@ -528,7 +564,7 @@ CMAKE_MODULE_LINKER_FLAGS_RELWITHDEBINFO-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: CMAKE_NM
 CMAKE_NM-ADVANCED:INTERNAL=1
 //number of local generators
-CMAKE_NUMBER_OF_MAKEFILES:INTERNAL=32
+CMAKE_NUMBER_OF_MAKEFILES:INTERNAL=29
 //ADVANCED property for variable: CMAKE_OBJCOPY
 CMAKE_OBJCOPY-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: CMAKE_OBJDUMP
@@ -583,12 +619,18 @@ FIND_PACKAGE_MESSAGE_DETAILS_OpenSSL:INTERNAL=[/home/misi/work/github/LadybirdBr
 FIND_PACKAGE_MESSAGE_DETAILS_PNG:INTERNAL=[/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/libpng.so][/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/include][v1.6.50()]
 //Details about finding PkgConfig
 FIND_PACKAGE_MESSAGE_DETAILS_PkgConfig:INTERNAL=[/usr/bin/pkg-config][v1.8.1()]
+//Details about finding SQLite3
+FIND_PACKAGE_MESSAGE_DETAILS_SQLite3:INTERNAL=[/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/libsqlite3.so][/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/include][v3.50.4()]
 //Details about finding Threads
 FIND_PACKAGE_MESSAGE_DETAILS_Threads:INTERNAL=[TRUE][v()]
 //Details about finding ZLIB
 FIND_PACKAGE_MESSAGE_DETAILS_ZLIB:INTERNAL=[/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/libz.so][/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/include][ ][v1.3.1()]
 HARFBUZZ_INCLUDE_DIR:INTERNAL=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/include/harfbuzz
 HARFBUZZ_LIBRARY:INTERNAL=harfbuzz::harfbuzz
+//ADVANCED property for variable: ICU_DATA_LIBRARY_DEBUG
+ICU_DATA_LIBRARY_DEBUG-ADVANCED:INTERNAL=1
+//ADVANCED property for variable: ICU_DATA_LIBRARY_RELEASE
+ICU_DATA_LIBRARY_RELEASE-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: ICU_DERB_EXECUTABLE
 ICU_DERB_EXECUTABLE-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: ICU_GENBRK_EXECUTABLE
@@ -609,6 +651,10 @@ ICU_GENNORM2_EXECUTABLE-ADVANCED:INTERNAL=1
 ICU_GENRB_EXECUTABLE-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: ICU_GENSPREP_EXECUTABLE
 ICU_GENSPREP_EXECUTABLE-ADVANCED:INTERNAL=1
+//ADVANCED property for variable: ICU_I18N_LIBRARY_DEBUG
+ICU_I18N_LIBRARY_DEBUG-ADVANCED:INTERNAL=1
+//ADVANCED property for variable: ICU_I18N_LIBRARY_RELEASE
+ICU_I18N_LIBRARY_RELEASE-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: ICU_ICU-CONFIG_EXECUTABLE
 ICU_ICU-CONFIG_EXECUTABLE-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: ICU_ICUINFO_EXECUTABLE
@@ -637,12 +683,82 @@ JPEG_INCLUDE_DIR-ADVANCED:INTERNAL=1
 JPEG_LIBRARY_DEBUG-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: JPEG_LIBRARY_RELEASE
 JPEG_LIBRARY_RELEASE-ADVANCED:INTERNAL=1
+Jxl_CFLAGS:INTERNAL=-I/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../include;-DHWY_SHARED_DEFINE
+Jxl_CFLAGS_I:INTERNAL=
+Jxl_CFLAGS_OTHER:INTERNAL=-DHWY_SHARED_DEFINE
+Jxl_FOUND:INTERNAL=1
+Jxl_INCLUDEDIR:INTERNAL=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../include
+Jxl_INCLUDE_DIRS:INTERNAL=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../include
+Jxl_LDFLAGS:INTERNAL=-L/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../lib;-ljxl
+Jxl_LDFLAGS_OTHER:INTERNAL=
+Jxl_LIBDIR:INTERNAL=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../lib
+Jxl_LIBRARIES:INTERNAL=jxl
+Jxl_LIBRARY_DIRS:INTERNAL=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../lib
+Jxl_LIBS:INTERNAL=
+Jxl_LIBS_L:INTERNAL=
+Jxl_LIBS_OTHER:INTERNAL=
+Jxl_LIBS_PATHS:INTERNAL=
+Jxl_MODULE_NAME:INTERNAL=libjxl
+Jxl_PREFIX:INTERNAL=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../..
+Jxl_STATIC_CFLAGS:INTERNAL=-I/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../include;-DHWY_SHARED_DEFINE;-DJXL_STATIC_DEFINE;-DJXL_CMS_STATIC_DEFINE
+Jxl_STATIC_CFLAGS_I:INTERNAL=
+Jxl_STATIC_CFLAGS_OTHER:INTERNAL=-DHWY_SHARED_DEFINE;-DJXL_STATIC_DEFINE;-DJXL_CMS_STATIC_DEFINE
+Jxl_STATIC_INCLUDE_DIRS:INTERNAL=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../include
+Jxl_STATIC_LDFLAGS:INTERNAL=-L/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../lib;-ljxl;-lm;-lstdc++;-L/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../lib;-lhwy;-lbrotlienc;-L/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../lib;-lbrotlicommon;-lbrotlidec;-L/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../lib;-lbrotlicommon;-ljxl_cms;-lm;-lstdc++;-L/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../lib;-llcms2;-lm;-pthread
+Jxl_STATIC_LDFLAGS_OTHER:INTERNAL=-pthread
+Jxl_STATIC_LIBDIR:INTERNAL=
+Jxl_STATIC_LIBRARIES:INTERNAL=jxl;m;stdc++;hwy;brotlienc;brotlicommon;brotlidec;brotlicommon;jxl_cms;m;stdc++;lcms2;m
+Jxl_STATIC_LIBRARY_DIRS:INTERNAL=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../lib;/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../lib;/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../lib;/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../lib;/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../lib
+Jxl_STATIC_LIBS:INTERNAL=
+Jxl_STATIC_LIBS_L:INTERNAL=
+Jxl_STATIC_LIBS_OTHER:INTERNAL=
+Jxl_STATIC_LIBS_PATHS:INTERNAL=
+Jxl_VERSION:INTERNAL=0.11.1
+Jxl_libjxl_INCLUDEDIR:INTERNAL=
+Jxl_libjxl_LIBDIR:INTERNAL=
+Jxl_libjxl_PREFIX:INTERNAL=
+Jxl_libjxl_VERSION:INTERNAL=
 //ADVANCED property for variable: OPENSSL_CRYPTO_LIBRARY
 OPENSSL_CRYPTO_LIBRARY-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: OPENSSL_INCLUDE_DIR
 OPENSSL_INCLUDE_DIR-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: OPENSSL_SSL_LIBRARY
 OPENSSL_SSL_LIBRARY-ADVANCED:INTERNAL=1
+PC_SQLite3_CFLAGS:INTERNAL=-I/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../include
+PC_SQLite3_CFLAGS_I:INTERNAL=
+PC_SQLite3_CFLAGS_OTHER:INTERNAL=
+PC_SQLite3_FOUND:INTERNAL=1
+PC_SQLite3_INCLUDEDIR:INTERNAL=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../include
+PC_SQLite3_INCLUDE_DIRS:INTERNAL=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../include
+PC_SQLite3_LDFLAGS:INTERNAL=-L/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../lib;-lsqlite3
+PC_SQLite3_LDFLAGS_OTHER:INTERNAL=
+PC_SQLite3_LIBDIR:INTERNAL=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../lib
+PC_SQLite3_LIBRARIES:INTERNAL=sqlite3
+PC_SQLite3_LIBRARY_DIRS:INTERNAL=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../lib
+PC_SQLite3_LIBS:INTERNAL=
+PC_SQLite3_LIBS_L:INTERNAL=
+PC_SQLite3_LIBS_OTHER:INTERNAL=
+PC_SQLite3_LIBS_PATHS:INTERNAL=
+PC_SQLite3_MODULE_NAME:INTERNAL=sqlite3
+PC_SQLite3_PREFIX:INTERNAL=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../..
+PC_SQLite3_STATIC_CFLAGS:INTERNAL=-I/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../include
+PC_SQLite3_STATIC_CFLAGS_I:INTERNAL=
+PC_SQLite3_STATIC_CFLAGS_OTHER:INTERNAL=
+PC_SQLite3_STATIC_INCLUDE_DIRS:INTERNAL=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../include
+PC_SQLite3_STATIC_LDFLAGS:INTERNAL=-L/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../lib;-lsqlite3;-pthread;-ldl
+PC_SQLite3_STATIC_LDFLAGS_OTHER:INTERNAL=-pthread
+PC_SQLite3_STATIC_LIBDIR:INTERNAL=
+PC_SQLite3_STATIC_LIBRARIES:INTERNAL=sqlite3;dl
+PC_SQLite3_STATIC_LIBRARY_DIRS:INTERNAL=/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../lib
+PC_SQLite3_STATIC_LIBS:INTERNAL=
+PC_SQLite3_STATIC_LIBS_L:INTERNAL=
+PC_SQLite3_STATIC_LIBS_OTHER:INTERNAL=
+PC_SQLite3_STATIC_LIBS_PATHS:INTERNAL=
+PC_SQLite3_VERSION:INTERNAL=3.50.4
+PC_SQLite3_sqlite3_INCLUDEDIR:INTERNAL=
+PC_SQLite3_sqlite3_LIBDIR:INTERNAL=
+PC_SQLite3_sqlite3_PREFIX:INTERNAL=
+PC_SQLite3_sqlite3_VERSION:INTERNAL=
 //ADVANCED property for variable: PKG_CONFIG_ARGN
 PKG_CONFIG_ARGN-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: PKG_CONFIG_EXECUTABLE
@@ -653,6 +769,10 @@ PNG_LIBRARY_DEBUG-ADVANCED:INTERNAL=1
 PNG_LIBRARY_RELEASE-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: PNG_PNG_INCLUDE_DIR
 PNG_PNG_INCLUDE_DIR-ADVANCED:INTERNAL=1
+//ADVANCED property for variable: SQLite3_INCLUDE_DIR
+SQLite3_INCLUDE_DIR-ADVANCED:INTERNAL=1
+//ADVANCED property for variable: SQLite3_LIBRARY
+SQLite3_LIBRARY-ADVANCED:INTERNAL=1
 WOFF2_CFLAGS:INTERNAL=-I/home/misi/work/github/LadybirdBrowser/ladybird/Build/release/vcpkg_installed/x64-linux-dynamic/lib/pkgconfig/../../include
 WOFF2_CFLAGS_I:INTERNAL=
 WOFF2_CFLAGS_OTHER:INTERNAL=
@@ -729,8 +849,12 @@ _OPENSSL_openssl_INCLUDEDIR:INTERNAL=
 _OPENSSL_openssl_LIBDIR:INTERNAL=
 _OPENSSL_openssl_PREFIX:INTERNAL=
 _OPENSSL_openssl_VERSION:INTERNAL=
+__pkg_config_arguments_Jxl:INTERNAL=IMPORTED_TARGET;libjxl
+__pkg_config_arguments_PC_SQLite3:INTERNAL=QUIET;sqlite3
 __pkg_config_arguments_WOFF2:INTERNAL=REQUIRED;IMPORTED_TARGET;libwoff2dec
 __pkg_config_arguments__OPENSSL:INTERNAL=QUIET;openssl
+__pkg_config_checked_Jxl:INTERNAL=1
+__pkg_config_checked_PC_SQLite3:INTERNAL=1
 __pkg_config_checked_WOFF2:INTERNAL=1
 __pkg_config_checked__OPENSSL:INTERNAL=1
 //ADVANCED property for variable: _vcpkg_sharpyuv_LIBRARY_DEBUG
@@ -753,6 +877,10 @@ _vcpkg_webpdemux_LIBRARY_RELEASE-ADVANCED:INTERNAL=1
 _vcpkg_webpmux_LIBRARY_DEBUG-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: _vcpkg_webpmux_LIBRARY_RELEASE
 _vcpkg_webpmux_LIBRARY_RELEASE-ADVANCED:INTERNAL=1
+//ADVANCED property for variable: pkgcfg_lib_Jxl_jxl
+pkgcfg_lib_Jxl_jxl-ADVANCED:INTERNAL=1
+//ADVANCED property for variable: pkgcfg_lib_PC_SQLite3_sqlite3
+pkgcfg_lib_PC_SQLite3_sqlite3-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: pkgcfg_lib_WOFF2_brotlidec
 pkgcfg_lib_WOFF2_brotlidec-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: pkgcfg_lib_WOFF2_woff2common

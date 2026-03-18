@@ -1,2 +1,0 @@
-/home/misi/.local/state/nix/profiles/dev/profile/bin/ar qc libLibThreading.a CMakeFiles/LibThreading.dir/home/misi/work/github/LadybirdBrowser/ladybird/Libraries/LibThreading/BackgroundAction.cpp.o CMakeFiles/LibThreading.dir/home/misi/work/github/LadybirdBrowser/ladybird/Libraries/LibThreading/Thread.cpp.o CMakeFiles/LibThreading.dir/home/misi/work/github/LadybirdBrowser/ladybird/Libraries/LibThreading/ThreadPool.cpp.o
-/home/misi/.local/state/nix/profiles/dev/profile/bin/ranlib libLibThreading.a
