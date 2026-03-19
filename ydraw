@@ -75,5 +75,13 @@ fi
 
 SIZE_ARGS="--window-width $WIDTH --window-height $HEIGHT"
 
+# Use Qt-free ydraw binary for both modes
+BINARY="./Build/release/bin/ydraw"
+
+DUMP_ARG=""
+if [[ "$MODE" == "ydraw-dump" ]]; then
+    DUMP_ARG="--dump"
+fi
+
 LD_LIBRARY_PATH="$PWD/Build/release/lib:$PWD/Build/release/vcpkg_installed/x64-linux-dynamic/lib" \
-  exec ./Build/release/bin/Ladybird --headless=$MODE $SIZE_ARGS -- "${URLS[@]}"
+  exec "$BINARY" $DUMP_ARG $SIZE_ARGS -- "${URLS[@]}"
