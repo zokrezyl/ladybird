@@ -9,6 +9,7 @@
 #include <AK/Base64.h>
 #include <AK/StringBuilder.h>
 #include <cstdio>
+#include <lz4frame.h>
 #include <unistd.h>
 #include <LibWeb/CSS/ComputedProperties.h>
 #include <LibWeb/CSS/SystemColor.h>
@@ -2925,14 +2926,35 @@ void Navigable::record_display_list_and_scroll_state(PaintConfig paint_config)
 
         // Serialize buffer to binary
         auto binary = buffer.serialize();
+        size_t uncompressed_size = binary.size();
 
-        // Base64 encode
-        auto b64_result = encode_base64(ReadonlyBytes { binary.data(), binary.size() });
+        // Compress with LZ4
+        size_t max_compressed_size = LZ4F_compressFrameBound(binary.size(), nullptr);
+        Vector<u8> compressed;
+        compressed.resize(max_compressed_size);
+
+        size_t compressed_size = LZ4F_compressFrame(
+            compressed.data(), compressed.size(),
+            binary.data(), binary.size(),
+            nullptr);
+
+        if (LZ4F_isError(compressed_size)) {
+            dbgln("YDraw: LZ4 compression failed: {}", LZ4F_getErrorName(compressed_size));
+            return;
+        }
+        compressed.resize(compressed_size);
+
+        // Base64 encode compressed data
+        auto b64_result = encode_base64(ReadonlyBytes { compressed.data(), compressed.size() });
         if (b64_result.is_error()) {
             dbgln("YDraw: Failed to encode base64");
             return;
         }
         auto b64 = b64_result.release_value();
+
+        dbgln("YDraw: LZ4 compressed {} -> {} bytes ({:.1f}%)",
+            uncompressed_size, compressed.size(),
+            100.0f * static_cast<float>(compressed.size()) / static_cast<float>(uncompressed_size));
 
         // Write OSC sequence to stdout: create on first paint, update on subsequent
         // Check marker file to coordinate across multiple WebContent processes

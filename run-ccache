@@ -18,6 +18,9 @@ export VCPKG_BINARY_SOURCES="clear"
 # Fix pkgconf library path (VCPKG_FIXUP_ELF_RPATH OFF workaround)
 export LD_LIBRARY_PATH="$SCRIPT_DIR/Build/release/vcpkg_installed/x64-linux-dynamic/lib:$LD_LIBRARY_PATH"
 
+# Use system pkg-config (vcpkg's pkgconf has broken rpath)
+export PKG_CONFIG=/usr/bin/pkg-config
+
 # Force ccache
 CCACHE_PATH=$(command -v ccache) || { echo "Error: ccache not found" >&2; exit 1; }
 export CMAKE_C_COMPILER_LAUNCHER="$CCACHE_PATH"
