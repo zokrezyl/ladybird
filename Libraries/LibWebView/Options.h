@@ -22,6 +22,7 @@ enum class HeadlessMode {
     Manual,
     Test,
     YDraw,
+    YDrawDump,
 };
 
 enum class NewWindow {

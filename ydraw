@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 WIDTH=""
 HEIGHT=""
 URLS=()
+MODE="ydraw"
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
@@ -17,10 +18,15 @@ while [[ $# -gt 0 ]]; do
             HEIGHT="$2"
             shift 2
             ;;
+        --dump)
+            MODE="ydraw-dump"
+            shift
+            ;;
         --help)
-            echo "Usage: ydraw [-w width] [-h height] [url...]"
+            echo "Usage: ydraw [--dump] [-w width] [-h height] [url...]"
             echo ""
             echo "Options:"
+            echo "  --dump        Render once and exit (no interactive loop)"
             echo "  -w, --width   Viewport width in pixels"
             echo "  -h, --height  Viewport height in pixels"
             echo ""
@@ -70,4 +76,4 @@ fi
 SIZE_ARGS="--window-width $WIDTH --window-height $HEIGHT"
 
 LD_LIBRARY_PATH="$PWD/Build/release/lib:$PWD/Build/release/vcpkg_installed/x64-linux-dynamic/lib" \
-  exec ./Build/release/bin/Ladybird --headless=ydraw $SIZE_ARGS -- "${URLS[@]}"
+  exec ./Build/release/bin/Ladybird --headless=$MODE $SIZE_ARGS -- "${URLS[@]}"

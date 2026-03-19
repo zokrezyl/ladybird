@@ -2920,9 +2920,17 @@ void Navigable::record_display_list_and_scroll_state(PaintConfig paint_config)
         auto& buffer = ydraw_player.buffer();
         dbgln("YDraw: after execute - primitives={}, text_spans={}", buffer.primitive_count(), buffer.text_spans().size());
 
-        // Set scene bounds from viewport
+        // Set scene bounds to full content size (not viewport) - yetty handles scrolling
         auto viewport = viewport_rect();
-        buffer.set_scene_bounds(0, 0, viewport.width().to_float(), viewport.height().to_float());
+        float scene_width = viewport.width().to_float();
+        float scene_height = viewport.height().to_float();
+        if (document->paintable_box()) {
+            if (auto overflow = document->paintable_box()->scrollable_overflow_rect(); overflow.has_value()) {
+                scene_width = overflow->width().to_float();
+                scene_height = overflow->height().to_float();
+            }
+        }
+        buffer.set_scene_bounds(0, 0, scene_width, scene_height);
 
         // Serialize buffer to binary
         auto binary = buffer.serialize();

@@ -376,24 +376,9 @@ void DisplayListPlayerYDraw::add_rounded_rect_clip(AddRoundedRectClip const&)
     // TODO: Clipping
 }
 
-void DisplayListPlayerYDraw::paint_scrollbar(PaintScrollBar const& command)
+void DisplayListPlayerYDraw::paint_scrollbar(PaintScrollBar const&)
 {
-    // Draw scrollbar track
-    auto track_rect = command.gutter_rect.to_type<float>();
-    float track_cx = track_rect.x() + track_rect.width() / 2 + m_translation.x();
-    float track_cy = track_rect.y() + track_rect.height() / 2 + m_translation.y();
-    m_buffer->add_box(m_current_layer, track_cx, track_cy,
-        track_rect.width() / 2, track_rect.height() / 2,
-        color_to_rgba(command.track_color), 0, 0, 0);
-
-    // Draw scrollbar thumb
-    auto thumb_rect = command.thumb_rect.to_type<float>();
-    float thumb_cx = thumb_rect.x() + thumb_rect.width() / 2 + m_translation.x();
-    float thumb_cy = thumb_rect.y() + thumb_rect.height() / 2 + m_translation.y();
-    float round = AK::min(thumb_rect.width(), thumb_rect.height()) / 2;
-    m_buffer->add_box(m_current_layer, thumb_cx, thumb_cy,
-        thumb_rect.width() / 2, thumb_rect.height() / 2,
-        color_to_rgba(command.thumb_color), 0, 0, round);
+    // Skip scrollbar rendering in YDraw mode - yetty handles scrolling
 }
 
 void DisplayListPlayerYDraw::paint_nested_display_list(PaintNestedDisplayList const&)

@@ -155,7 +155,7 @@ ErrorOr<void> Application::initialize(Main::Arguments const& arguments)
 
     args_parser.add_option(Core::ArgsParser::Option {
         .argument_mode = Core::ArgsParser::OptionArgumentMode::Optional,
-        .help_string = "Run Ladybird without a browser window. Mode may be 'screenshot' (default), 'layout-tree', 'text', 'manual', or 'ydraw'.",
+        .help_string = "Run Ladybird without a browser window. Mode may be 'screenshot' (default), 'layout-tree', 'text', 'manual', 'ydraw', or 'ydraw-dump'.",
         .long_name = "headless",
         .value_name = "mode",
         .accept_value = [&](StringView value) {
@@ -172,6 +172,8 @@ ErrorOr<void> Application::initialize(Main::Arguments const& arguments)
                 headless_mode = HeadlessMode::Manual;
             else if (value.equals_ignoring_ascii_case("ydraw"sv))
                 headless_mode = HeadlessMode::YDraw;
+            else if (value.equals_ignoring_ascii_case("ydraw-dump"sv))
+                headless_mode = HeadlessMode::YDrawDump;
 
             return headless_mode.has_value();
         },
@@ -326,8 +328,8 @@ ErrorOr<void> Application::initialize(Main::Arguments const& arguments)
         m_web_content_options.force_cpu_painting = ForceCPUPainting::Yes;
     }
 
-    // YDraw mode uses DisplayListPlayerYDraw instead of Skia.
-    if (m_browser_options.headless_mode == HeadlessMode::YDraw) {
+    // YDraw modes use DisplayListPlayerYDraw instead of Skia.
+    if (m_browser_options.headless_mode == HeadlessMode::YDraw || m_browser_options.headless_mode == HeadlessMode::YDrawDump) {
         m_web_content_options.use_ydraw = UseYDraw::Yes;
     }
 
@@ -591,7 +593,7 @@ public:
     ~TerminalYDrawHandler()
     {
         // Disable card events and kill the card
-        fprintf(stdout, "\033[?1500l"); // Disable card click events
+        fprintf(stdout, "\033]666672;0x00\033\\"); // Disable all card mouse events
         fprintf(stdout, "\033]666666;kill --name ladybird-ydraw\033\\");
         fflush(stdout);
         unlink("/tmp/ladybird-ydraw-card-created");
@@ -630,8 +632,10 @@ public:
 
         enable_raw_mode();
 
-        // Enable card click events (DEC 1500) - yetty will send OSC 777777/777780
-        fprintf(stdout, "\033[?1500h");
+        // Subscribe to card mouse events with mask 0x07 (clicks only, no scroll)
+        // OSC 666672: bit0=left, bit1=middle, bit2=right, bit3=scrollUp, bit4=scrollDown
+        // 0x07 = clicks only - scroll is handled by yetty for fast GPU viewport pan
+        fprintf(stdout, "\033]666672;0x07\033\\");
         fflush(stdout);
 
         auto stdin_notifier = Core::Notifier::construct(STDIN_FILENO, Core::Notifier::Type::Read);
@@ -768,8 +772,19 @@ private:
             float x = strtof(std::string(params.substr(pos, sep - pos)).c_str(), nullptr);
             pos = sep + 1;
 
-            // Parse y (float, rest of string)
-            float y = strtof(std::string(params.substr(pos)).c_str(), nullptr);
+            // Parse y (float)
+            float y = 0.0f;
+            float scroll_delta = 0.0f;
+            sep = params.find(';', pos);
+            if (sep == std::string_view::npos) {
+                // No scroll delta field, y is rest of string
+                y = strtof(std::string(params.substr(pos)).c_str(), nullptr);
+            } else {
+                // Has scroll delta field
+                y = strtof(std::string(params.substr(pos, sep - pos)).c_str(), nullptr);
+                pos = sep + 1;
+                scroll_delta = strtof(std::string(params.substr(pos)).c_str(), nullptr);
+            }
 
             // Determine button and event type
             Web::UIEvents::MouseButton button = Web::UIEvents::MouseButton::None;
@@ -794,8 +809,17 @@ private:
             Web::DevicePixelPoint position { static_cast<int>(x), static_cast<int>(y) };
 
             int wheel_delta_y = 0;
-            if (is_scroll)
-                wheel_delta_y = (button_mask & 8) ? -60 : 60; // bit3=up, bit4=down
+            if (is_scroll) {
+                // scroll_delta from yetty GLFW: positive = scroll up, negative = scroll down
+                // Browser convention: negative wheel_delta_y = scroll up
+                // Scale by 16 pixels per scroll unit for reasonable scroll speed
+                if (scroll_delta != 0.0f) {
+                    wheel_delta_y = static_cast<int>(-scroll_delta * 16.0f);
+                } else {
+                    // Fallback for old yetty without scroll delta
+                    wheel_delta_y = (button_mask & 8) ? -24 : 24;
+                }
+            }
 
             Web::MouseEvent event {
                 type,
@@ -918,6 +942,28 @@ static void run_ydraw_interactive(Core::EventLoop& event_loop, HeadlessWebView& 
     TerminalYDrawHandler handler(event_loop, view);
     handler.setup_and_run(url);
 }
+
+static void run_ydraw_dump(Core::EventLoop& event_loop, HeadlessWebView& view, URL::URL const& url)
+{
+    static constexpr char const* marker_file = "/tmp/ladybird-ydraw-card-created";
+
+    // Remove any stale marker file
+    unlink(marker_file);
+
+    // Poll for marker file that gets created after YDraw output
+    auto timer = Core::Timer::create_repeating(50, [&event_loop] {
+        if (access(marker_file, F_OK) == 0) {
+            event_loop.quit(0);
+        }
+    });
+    timer->start();
+
+    // Store timer to prevent destruction
+    static RefPtr<Core::Timer> s_timer;
+    s_timer = timer;
+
+    view.load(url);
+}
 #endif
 
 ErrorOr<int> Application::execute()
@@ -955,6 +1001,14 @@ ErrorOr<int> Application::execute()
                 return 0;
 #else
                 return Error::from_string_literal("YDraw mode is not supported on Windows");
+#endif
+            case HeadlessMode::YDrawDump:
+#if !defined(AK_OS_WINDOWS)
+                // YDrawDump mode: Render once to YDraw and exit
+                run_ydraw_dump(*m_event_loop, *view, m_browser_options.urls.first());
+                break;
+#else
+                return Error::from_string_literal("YDrawDump mode is not supported on Windows");
 #endif
             case HeadlessMode::Test:
                 VERIFY_NOT_REACHED();
