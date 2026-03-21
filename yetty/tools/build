@@ -6,7 +6,7 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 YETTY_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd "$YETTY_DIR/.." && pwd)"
-BUILD_DIR="$YETTY_DIR/build"
+BUILD_DIR="$REPO_ROOT/yetty-build"
 
 # Force ccache
 CCACHE_PATH=$(command -v ccache) || { echo "Error: ccache not found" >&2; exit 1; }
