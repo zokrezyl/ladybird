@@ -22,7 +22,7 @@ CMAKE_AR:FILEPATH=/home/misi/.local/state/nix/profiles/dev/profile/bin/ar
 
 //Choose the type of build, options are: None Debug Release RelWithDebInfo
 // MinSizeRel ...
-CMAKE_BUILD_TYPE:STRING=
+CMAKE_BUILD_TYPE:STRING=Release
 
 //CXX compiler
 CMAKE_CXX_COMPILER:FILEPATH=/home/misi/.local/state/nix/profiles/dev/profile/bin/c++
@@ -30,6 +30,9 @@ CMAKE_CXX_COMPILER:FILEPATH=/home/misi/.local/state/nix/profiles/dev/profile/bin
 //A wrapper around 'ar' adding the appropriate '--plugin' option
 // for the GCC compiler
 CMAKE_CXX_COMPILER_AR:FILEPATH=/usr/bin/gcc-ar
+
+//No help, variable specified on the command line.
+CMAKE_CXX_COMPILER_LAUNCHER:UNINITIALIZED=/usr/bin/ccache
 
 //A wrapper around 'ranlib' adding the appropriate '--plugin' option
 // for the GCC compiler
@@ -56,6 +59,9 @@ CMAKE_C_COMPILER:FILEPATH=/home/misi/.local/state/nix/profiles/dev/profile/bin/c
 //A wrapper around 'ar' adding the appropriate '--plugin' option
 // for the GCC compiler
 CMAKE_C_COMPILER_AR:FILEPATH=/usr/bin/gcc-ar
+
+//No help, variable specified on the command line.
+CMAKE_C_COMPILER_LAUNCHER:UNINITIALIZED=/usr/bin/ccache
 
 //A wrapper around 'ranlib' adding the appropriate '--plugin' option
 // for the GCC compiler

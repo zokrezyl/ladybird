@@ -1,42 +1,41 @@
 #!/bin/bash
-# Wrapper for ./Meta/ladybird.py run that forces ccache
+# Build yetty using yetty/CMakeLists.txt with ccache
 
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-
-# Use system tools only
-export PATH=/usr/local/bin:/usr/bin:/bin
-
-# Force clang-18 (gcc-15 has AVX10.2 assembler bugs)
-export CC=clang-18
-export CXX=clang++-18
-
-# Disable vcpkg binary caching
-export VCPKG_BINARY_SOURCES="clear"
-
-# Fix pkgconf library path (VCPKG_FIXUP_ELF_RPATH OFF workaround)
-export LD_LIBRARY_PATH="$SCRIPT_DIR/Build/release/vcpkg_installed/x64-linux-dynamic/lib:$LD_LIBRARY_PATH"
-
-# Use system pkg-config (vcpkg's pkgconf has broken rpath)
-export PKG_CONFIG=/usr/bin/pkg-config
+YETTY_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(cd "$YETTY_DIR/.." && pwd)"
+BUILD_DIR="$YETTY_DIR/build"
 
 # Force ccache
 CCACHE_PATH=$(command -v ccache) || { echo "Error: ccache not found" >&2; exit 1; }
 export CMAKE_C_COMPILER_LAUNCHER="$CCACHE_PATH"
 export CMAKE_CXX_COMPILER_LAUNCHER="$CCACHE_PATH"
 
-echo "Forcing ccache: $CCACHE_PATH"
-echo "ccache stats before:"
-ccache -s | head -5
+# Use system pkg-config (vcpkg's pkgconf has broken rpath)
+export PKG_CONFIG=/usr/bin/pkg-config
+
+echo "Building yetty (YDraw rendering)"
+echo "  Source: $YETTY_DIR"
+echo "  Build:  $BUILD_DIR"
+echo "  ccache: $CCACHE_PATH"
 echo ""
 
-# Run ladybird.py with clang (gcc-15 has AVX10.2 assembler bugs)
-# Extract command (first arg) and pass compiler flags after it
-CMD="${1:-run}"
-shift || true
-"$SCRIPT_DIR/Meta/ladybird.py" "$CMD" --cc clang-18 --cxx clang++-18 "$@"
+# Configure if needed
+if [[ ! -f "$BUILD_DIR/build.ninja" ]]; then
+    echo "Configuring..."
+    cmake -G Ninja \
+        -S "$YETTY_DIR" \
+        -B "$BUILD_DIR" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_C_COMPILER_LAUNCHER="$CCACHE_PATH" \
+        -DCMAKE_CXX_COMPILER_LAUNCHER="$CCACHE_PATH"
+fi
+
+# Build
+echo "Building..."
+ninja -C "$BUILD_DIR" "$@"
 
 echo ""
-echo "ccache stats after:"
-ccache -s | head -5
+echo "Build complete."

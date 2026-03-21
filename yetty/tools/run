@@ -1,5 +1,20 @@
 #!/bin/bash
-cd "$(dirname "$0")"
+# YDraw runner - runs ydraw browser with proper library paths
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+
+# Set library path for vcpkg dependencies
+export LD_LIBRARY_PATH="$REPO_ROOT/Build/release/lib:$REPO_ROOT/Build/release/vcpkg_installed/x64-linux-dynamic/lib:$LD_LIBRARY_PATH"
+
+# Binary location
+BINARY="$REPO_ROOT/Build/release/bin/ydraw"
+
+if [[ ! -x "$BINARY" ]]; then
+    echo "Error: ydraw binary not found at $BINARY" >&2
+    echo "Build it first with: ./Meta/ladybird.py build" >&2
+    exit 1
+fi
 
 # Default: query terminal for pixel size
 WIDTH=""
@@ -23,7 +38,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --help)
-            echo "Usage: ydraw [--dump] [-w width] [-h height] [url...]"
+            echo "Usage: run [--dump] [-w width] [-h height] [url...]"
             echo ""
             echo "Options:"
             echo "  --dump        Render once and exit (no interactive loop)"
@@ -75,13 +90,9 @@ fi
 
 SIZE_ARGS="--window-width $WIDTH --window-height $HEIGHT"
 
-# Use Qt-free ydraw binary for both modes
-BINARY="./Build/release/bin/ydraw"
-
 DUMP_ARG=""
 if [[ "$MODE" == "ydraw-dump" ]]; then
     DUMP_ARG="--dump"
 fi
 
-LD_LIBRARY_PATH="$PWD/Build/release/lib:$PWD/Build/release/vcpkg_installed/x64-linux-dynamic/lib" \
-  exec "$BINARY" $DUMP_ARG $SIZE_ARGS -- "${URLS[@]}"
+exec "$BINARY" $DUMP_ARG $SIZE_ARGS "${URLS[@]}"
